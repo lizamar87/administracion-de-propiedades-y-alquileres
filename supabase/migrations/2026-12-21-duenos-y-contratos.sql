@@ -159,3 +159,46 @@ drop policy if exists "ver cargo" on public.cargos_adm;
 drop policy if exists "admin cargo" on public.cargos_adm;
 create policy "ver cargo" on public.cargos_adm for select using (public.is_admin() or public.soy_dueno_contrato(contrato));
 create policy "admin cargo" on public.cargos_adm for all using (public.is_admin()) with check (public.is_admin());
+
+-- ---------- Cuentas con el dueño ----------
+-- cobro: 'ps' = el inquilino paga a Property Solutions; 'dueno' = el inquilino paga directo al dueño.
+alter table public.contratos add column if not exists cobro text not null default 'ps';
+alter table public.contratos drop constraint if exists contratos_cobro_check;
+alter table public.contratos add constraint contratos_cobro_check check (cobro in ('ps','dueno'));
+
+-- Cargos de administración que el dueño le paga a Property Solutions (cuando el inquilino le paga al dueño)
+create table if not exists public.pagos_adm (
+  id uuid primary key default gen_random_uuid(),
+  contrato uuid not null references public.contratos(id) on delete cascade,
+  mes date not null,
+  monto numeric(10,2) not null default 0 check (monto >= 0),
+  fecha date not null default current_date,
+  metodo text default '',
+  nota text default '',
+  created_at timestamptz not null default now(),
+  unique (contrato, mes)
+);
+-- Dinero que Property Solutions le envía al dueño (renta cobrada menos el cargo)
+create table if not exists public.remesas (
+  id uuid primary key default gen_random_uuid(),
+  contrato uuid not null references public.contratos(id) on delete cascade,
+  mes date not null,
+  cobrado numeric(10,2) not null default 0,
+  cargo numeric(10,2) not null default 0,
+  monto numeric(10,2) not null default 0,
+  fecha date not null default current_date,
+  metodo text default '',
+  nota text default '',
+  created_at timestamptz not null default now(),
+  unique (contrato, mes)
+);
+alter table public.pagos_adm enable row level security;
+alter table public.remesas enable row level security;
+drop policy if exists "ver pagos adm" on public.pagos_adm;
+drop policy if exists "admin pagos adm" on public.pagos_adm;
+drop policy if exists "ver remesas" on public.remesas;
+drop policy if exists "admin remesas" on public.remesas;
+create policy "ver pagos adm" on public.pagos_adm for select using (public.is_admin() or public.soy_dueno_contrato(contrato));
+create policy "admin pagos adm" on public.pagos_adm for all using (public.is_admin()) with check (public.is_admin());
+create policy "ver remesas" on public.remesas for select using (public.is_admin() or public.soy_dueno_contrato(contrato));
+create policy "admin remesas" on public.remesas for all using (public.is_admin()) with check (public.is_admin());

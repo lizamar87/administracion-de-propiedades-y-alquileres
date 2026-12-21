@@ -41,7 +41,7 @@ const C = window.PORTAL_CONFIG || {};
 const configured = C.SUPABASE_URL && !/PEGA-AQUI/.test(C.SUPABASE_URL) && C.SUPABASE_ANON_KEY && !/PEGA-AQUI/.test(C.SUPABASE_ANON_KEY);
 const sb = configured && window.supabase ? window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY) : null;
 
-const S = {session:null, prof:null, cfg:{}, contratos:[], pagos:[], exen:[], avisos:[], sols:[], docs:[], apps:[], profiles:[], duenos:[], fotosE:[], cargos:[], ready:false, recovery:false};
+const S = {session:null, prof:null, cfg:{}, contratos:[], pagos:[], exen:[], avisos:[], sols:[], docs:[], apps:[], profiles:[], duenos:[], fotosE:[], cargos:[], pagosAdm:[], remesas:[], ready:false, recovery:false};
 let sel = null;
 const uid = () => S.session && S.session.user.id;
 const isAdmin = () => S.prof && S.prof.rol === 'admin';
@@ -50,17 +50,17 @@ const isOwner = () => !isAdmin() && S.duenos.some(d => d.usuario === uid());
 async function load() {
   if (!sb || !S.session) { S.ready = true; render(); return; }
   const q = t => sb.from(t).select('*');
-  const [p, cfg, con, pag, ex, av, so, doc, ap, prs, du, fe, ca] = await Promise.all([
+  const [p, cfg, con, pag, ex, av, so, doc, ap, prs, du, fe, ca, pa, rm] = await Promise.all([
     sb.from('profiles').select('*').eq('id', uid()).maybeSingle(),
     sb.from('config').select('*').eq('id', 1).maybeSingle(),
     q('contratos').order('nombre'), q('pagos').order('fecha', {ascending:false}), q('exenciones'),
     q('avisos_pago').order('created_at', {ascending:false}), q('solicitudes').order('created_at', {ascending:false}),
     q('documentos').order('created_at', {ascending:false}), q('aplicaciones'),
-    q('profiles').order('nombre'), q('propietarios').order('nombre'), q('fotos_estado').order('created_at'), q('cargos_adm')]);
-  const firstErr = [p, cfg, con, pag, ex, av, so, doc, ap, prs, du, fe, ca].find(r => r.error);
+    q('profiles').order('nombre'), q('propietarios').order('nombre'), q('fotos_estado').order('created_at'), q('cargos_adm'), q('pagos_adm'), q('remesas')]);
+  const firstErr = [p, cfg, con, pag, ex, av, so, doc, ap, prs, du, fe, ca, pa, rm].find(r => r.error);
   if (firstErr) $('foot').textContent = errText(firstErr.error);
   S.prof = p.data; S.cfg = cfg.data || {}; S.contratos = con.data || []; S.pagos = pag.data || []; S.exen = ex.data || [];
-  S.avisos = av.data || []; S.sols = so.data || []; S.docs = doc.data || []; S.apps = ap.data || []; S.profiles = prs.data || []; S.duenos = du.data || []; S.fotosE = fe.data || []; S.cargos = ca.data || [];
+  S.avisos = av.data || []; S.sols = so.data || []; S.docs = doc.data || []; S.apps = ap.data || []; S.profiles = prs.data || []; S.duenos = du.data || []; S.fotosE = fe.data || []; S.cargos = ca.data || []; S.pagosAdm = pa.data || []; S.remesas = rm.data || [];
   S.ready = true;
   render();
 }
@@ -72,7 +72,7 @@ function months(from, to) {
   return out;
 }
 function calc(c) {
-  if (!c || c.administrada === false || !(+c.renta) || !c.inicio) return null;
+  if (!c || c.administrada === false || c.cobro === 'dueno' || !(+c.renta) || !c.inicio) return null;
   const cfg = S.cfg, t = today(), g = +cfg.gracia || 0, fijo = +cfg.fijo || 0, dia = +cfg.diario || 0, max = +cfg.maximo || 0, d2 = +cfg.dias2 || 0, f2 = +cfg.fijo2 || 0;
   const renta = +c.renta, dp = Math.min(28, Math.max(1, +c.dia || 1));
   const pays = S.pagos.filter(p => p.contrato === c.id);
@@ -103,7 +103,7 @@ function feeText() {
 const longDate = d => d.toLocaleDateString('es-PR', {day:'numeric', month:'long'});
 function payCard(c, name) {
   const k = calc(c);
-  if (c && c.administrada === false) return `<div class="card"><h3>Pagos</h3><p class="mut" style="margin:0">Los pagos de este contrato se hacen directamente al dueño de la propiedad.</p></div>`;
+  if (c && (c.administrada === false || c.cobro === 'dueno')) return `<div class="card"><h3>Pagos</h3><p class="mut" style="margin:0">Los pagos de este contrato se hacen directamente al dueño de la propiedad.</p></div>`;
   if (!k) return `<div class="card"><h3>Pagos</h3><p class="mut">${c ? 'El contrato aún no tiene renta configurada.' : 'Tu cuenta aún no está vinculada a un contrato. Si te dieron un código de invitación, escríbelo en “Mi cuenta”.'}</p></div>`;
   const t = today();
   if (k.late.length) {
@@ -251,6 +251,68 @@ function fillApp(a) {
 }
 function readApp() { const a = {}; for (const [id, k] of Object.entries(AF)) a[k] = val(id); a.aut = $('sAut').checked; a.ver = $('sVer').checked; return a; }
 
+/* ---------- cuentas con el dueño ---------- */
+function ownerRows(c) {
+  if (!c || c.administrada === false || !c.inicio) return [];
+  const cargo = cargoDe(c), finM = c.fin ? c.fin.slice(0, 7) : null, to = finM && finM < curYM() ? finM : curYM();
+  return months(c.inicio.slice(0, 7), to).map(m => {
+    if (c.cobro === 'dueno') { const pg = S.pagosAdm.find(x => x.contrato === c.id && x.mes.slice(0, 7) === m);
+      return {m, cargo:pg ? +pg.monto : cargo, pg, pend:!pg && cargo > 0}; }
+    const cobrado = S.pagos.filter(x => x.contrato === c.id && x.mes.slice(0, 7) === m).reduce((t, x) => t + (+x.monto || 0), 0);
+    const rm = S.remesas.find(x => x.contrato === c.id && x.mes.slice(0, 7) === m);
+    const cg = rm ? +rm.cargo : Math.min(cargo, cobrado), neto = rm ? +rm.monto : Math.max(0, cobrado - cg);
+    return {m, cobrado:rm ? +rm.cobrado : cobrado, cargo:cg, neto, rm, pend:!rm && cobrado > 0};
+  });
+}
+const facNum = (c, m) => `PS-${m.replace('-', '')}-${c.id.replace(/-/g, '').slice(0, 4).toUpperCase()}`;
+function ownerLedger(c, admin) {
+  if (!c || c.administrada === false) return '';
+  const rows = ownerRows(c).slice().reverse(), du = duenoDe(c);
+  const met = admin ? `<div class="row small"><label for="om-${c.id}" style="margin:0">Método al marcar</label><select id="om-${c.id}" style="width:auto">${METODOS.map(x => `<option>${x}</option>`).join('')}</select></div>` : '';
+  if (c.cobro === 'dueno') {
+    const deuda = rows.filter(r => r.pend).reduce((t, r) => t + r.cargo, 0);
+    return `<div class="card stack-v"><div class="row between"><h3 style="margin:0">Cargos de administración</h3>${deuda ? `<span class="pill p-bad">Pendiente ${money(deuda)}</span>` : '<span class="pill p-ok">Al día</span>'}</div>
+    <p class="small mut" style="margin:0">El inquilino le paga directo ${admin ? 'al dueño' : 'a usted'}${du && admin ? ' (' + esc(du.nombre) + ')' : ''}, y ${admin ? 'el dueño le paga' : 'usted le paga'} a ${esc(S.cfg.nombre || 'Property Solutions')} el cargo de administración de ${money(cargoDe(c))} al mes.</p>${met}
+    ${rows.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Mes</th><th>Cargo</th><th>Pago</th><th>Estado</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td>${fmtM(r.m)}</td><td class="n">${money(r.cargo)}</td><td>${r.pg ? fmtD(r.pg.fecha) + (r.pg.metodo ? ' · ' + esc(r.pg.metodo) : '') : '—'}</td><td><span class="pill ${r.pg ? 'p-ok' : r.pend ? 'p-bad' : ''}">${r.pg ? 'Pagado' : r.pend ? 'Pendiente' : 'Sin cargo'}</span></td>
+      <td><span class="row">${r.cargo || r.pg ? `<button type="button" class="ghost small" data-print="fac|${c.id}|${r.m}">Factura</button>` : ''}${admin ? r.pg ? `<button type="button" class="link small" data-oadel="${r.pg.id}">Quitar pago</button>` : r.pend ? `<button type="button" class="small" data-oapay="${c.id}|${r.m}">Marcar pagado</button>` : '' : ''}</span></td></tr>`).join('')}</tbody></table></div>` : '<p class="mut" style="margin:0">Aún no hay meses.</p>'}</div>`;
+  }
+  const porEnviar = rows.filter(r => r.pend).reduce((t, r) => t + r.neto, 0);
+  return `<div class="card stack-v"><div class="row between"><h3 style="margin:0">Liquidación ${admin ? 'al dueño' : 'de la renta'}</h3>${porEnviar ? `<span class="pill p-warn">Por enviar ${money(porEnviar)}</span>` : '<span class="pill p-ok">Al día</span>'}</div>
+  <p class="small mut" style="margin:0">El inquilino paga a ${esc(S.cfg.nombre || 'Property Solutions')}. Cada mes se descuenta el cargo de administración (${money(cargoDe(c))}) y se envía el resto ${admin ? 'al dueño' : 'a usted'}${du && admin ? ' (' + esc(du.nombre) + ')' : ''}.</p>${met}
+  ${rows.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Mes</th><th>Renta cobrada</th><th>Cargo adm.</th><th>${admin ? 'Neto al dueño' : 'Neto para usted'}</th><th>Estado</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td>${fmtM(r.m)}</td><td class="n">${money(r.cobrado)}</td><td class="n">${r.cargo ? '− ' + money(r.cargo) : '—'}</td><td class="n"><b>${money(r.neto)}</b></td>
+    <td><span class="pill ${r.rm ? 'p-ok' : r.pend ? 'p-warn' : ''}">${r.rm ? 'Enviado ' + fmtD(r.rm.fecha) : r.pend ? 'Por enviar' : 'Sin cobro'}</span></td>
+    <td><span class="row">${r.rm || r.cobrado ? `<button type="button" class="ghost small" data-print="rec|${c.id}|${r.m}">Recibo</button>` : ''}${admin ? r.rm ? `<button type="button" class="link small" data-rmdel="${r.rm.id}">Quitar envío</button>` : r.pend ? `<button type="button" class="small" data-rmsend="${c.id}|${r.m}">Marcar enviado</button>` : '' : ''}</span></td></tr>`).join('')}</tbody></table></div>` : '<p class="mut" style="margin:0">Aún no hay meses.</p>'}</div>`;
+}
+function printDoc(kind, cid, m) {
+  const c = S.contratos.find(x => x.id === cid), du = duenoDe(c) || {}, cf = S.cfg, r = ownerRows(c).find(x => x.m === m); if (!r) return;
+  const logo = new URL('logo.png', location.href).href;
+  const fac = kind === 'fac', num = facNum(c, m) + (fac ? '' : '-R');
+  const fecha = fac ? fmtD(m + '-' + pad(Math.min(28, +c.dia || 1))) : r.rm ? fmtD(r.rm.fecha) : fmtD(dstr(today()));
+  const lines = fac ? `<tr><td>Servicio de administración de propiedad — ${fmtM(m)}<br><span class="m">${esc(c.unidad)} · Inquilino: ${esc(c.nombre)}</span></td><td class="n">${money(r.cargo)}</td></tr>`
+    : `<tr><td>Renta cobrada — ${fmtM(m)}<br><span class="m">${esc(c.unidad)} · Inquilino: ${esc(c.nombre)}</span></td><td class="n">${money(r.cobrado)}</td></tr><tr><td>Menos: cargo de administración</td><td class="n">− ${money(r.cargo)}</td></tr>`;
+  const total = fac ? r.cargo : r.neto;
+  const estado = fac ? (r.pg ? `Pagada el ${fmtD(r.pg.fecha)}${r.pg.metodo ? ' · ' + esc(r.pg.metodo) : ''}` : 'Pendiente de pago') : (r.rm ? `Enviado al dueño el ${fmtD(r.rm.fecha)}${r.rm.metodo ? ' · ' + esc(r.rm.metodo) : ''}` : 'Pendiente de envío');
+  const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${fac ? 'Factura' : 'Recibo'} ${num}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&family=Playfair+Display:wght@400;500&display=swap" rel="stylesheet">
+  <style>body{margin:0;background:#fbf8f2;color:#151515;font:14px/1.6 Montserrat,system-ui,sans-serif}.doc{max-width:760px;margin:24px auto;background:#fff;border:1px solid #e6d8bd;padding:48px}
+  header{display:flex;justify-content:space-between;gap:24px;align-items:flex-start;border-bottom:1px solid #e6d8bd;padding-bottom:24px}header img{width:220px}.co{text-align:right;font-size:12px;color:#6b6459}
+  h1{font:500 30px 'Playfair Display',serif;letter-spacing:.12em;text-transform:uppercase;margin:28px 0 4px}.meta{display:flex;flex-wrap:wrap;gap:8px 40px;font-size:13px;margin-bottom:24px}.meta b{display:block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#6b6459;font-weight:500}
+  table{width:100%;border-collapse:collapse;margin-top:8px}th{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#6b6459;text-align:left;font-weight:500;border-bottom:1px solid #151515;padding:8px 0}td{padding:12px 0;border-bottom:1px solid #e6d8bd;vertical-align:top}.n{text-align:right;white-space:nowrap}.m{font-size:12px;color:#6b6459}
+  .tot td{border-bottom:0;font:500 22px 'Playfair Display',serif;font-variant-numeric:lining-nums;padding-top:18px}.st{display:inline-block;margin-top:18px;padding:4px 14px;border:1px solid ${(fac ? r.pg : r.rm) ? '#2f6b47;color:#2f6b47' : '#9b2c2c;color:#9b2c2c'};border-radius:99px;font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+  .pay{margin-top:28px;padding:16px 18px;background:#f6f1e7;border-left:3px solid #b8975a;white-space:pre-line;font-size:13px}footer{margin-top:32px;font-size:11px;color:#6b6459;text-align:center}.bar{max-width:760px;margin:16px auto 0;text-align:right}.bar button{font:500 12px Montserrat;letter-spacing:.14em;text-transform:uppercase;background:#151515;color:#fff;border:0;padding:12px 22px;cursor:pointer}
+  @media print{body{background:#fff}.doc{border:0;margin:0;padding:0}.bar{display:none}}</style></head><body>
+  <div class="bar"><button onclick="print()">Imprimir o guardar PDF</button></div>
+  <div class="doc"><header><img src="${logo}" alt="${esc(cf.nombre || 'Property Solutions')}"><div class="co">${esc(cf.nombre || 'Property Solutions')}<br>66 Calle Santiago Iglesias<br>San Juan, PR 00907<br>${esc(cf.tel || '')}<br>${esc((cf.mail || '').toLowerCase())}</div></header>
+  <h1>${fac ? 'Factura' : 'Recibo de liquidación'}</h1>
+  <div class="meta"><div><b>Número</b>${num}</div><div><b>Fecha</b>${fecha}</div><div><b>${fac ? 'Facturado a' : 'Dueño'}</b>${esc(du.nombre || '—')}${du.email ? '<br>' + esc(du.email) : ''}</div><div><b>Propiedad</b>${esc(c.unidad)}</div></div>
+  <table><thead><tr><th>Concepto</th><th class="n">Monto</th></tr></thead><tbody>${lines}<tr class="tot"><td>${fac ? 'Total' : 'Total enviado al dueño'}</td><td class="n">${money(total)}</td></tr></tbody></table>
+  <span class="st">${estado}</span>
+  ${fac && !r.pg && cf.instr ? `<div class="pay"><b>Formas de pago</b>\n${esc(cf.instr)}</div>` : ''}
+  <footer>Gracias por confiar en ${esc(cf.nombre || 'Property Solutions')}.</footer></div></body></html>`;
+  const w = window.open('', '_blank'); if (!w) { $('foot').textContent = 'Permite las ventanas emergentes para ver la factura.'; return; }
+  w.document.open(); w.document.write(html); w.document.close();
+}
+
 /* ---------- dueño ---------- */
 function renderOwner() {
   const mine = S.duenos.filter(d => d.usuario === uid()).map(d => d.id);
@@ -260,7 +322,7 @@ function renderOwner() {
       const t = S.profiles.find(p => p.id === c.inquilino) || {}, sols = S.sols.filter(s => c.inquilino && s.usuario === c.inquilino), app = S.apps.find(a => c.inquilino && a.usuario === c.inquilino), ad = app ? app.datos || {} : {};
       return `<div class="stack-v ownprop"><h2 style="margin:0">${esc(c.unidad)}</h2>
       ${conCard(c)}
-      ${c.administrada === false ? '' : `${payCard(c, c.nombre)}<div class="card"><h3>Estado de cuenta</h3><div class="scroll">${ledTable(c)}</div></div>`}
+      ${c.administrada === false ? '' : c.cobro === 'dueno' ? ownerLedger(c) : `${ownerLedger(c)}${payCard(c, c.nombre)}<div class="card"><h3>Estado de cuenta del inquilino</h3><div class="scroll">${ledTable(c)}</div></div>`}
       <div class="card"><h3>Solicitudes de servicio del inquilino</h3><div class="list">${sols.map(s => `<div><div class="row between"><b>${esc(s.categoria)}</b><span class="pill ${s.estado === 'Completada' ? 'p-ok' : s.urgencia === 'Emergencia' ? 'p-bad' : ''}">${esc(s.estado)}</span></div><div class="small mut">${fmtD(s.created_at)} · ${esc(s.urgencia)}${s.lugar ? ' · ' + esc(s.lugar) : ''}</div><div class="small">${esc(s.descripcion)}</div>${s.visita ? `<div class="small"><b>Visita:</b> ${fmtD(s.visita)}</div>` : ''}${s.nota_admin ? `<div class="small"><b>Administración:</b> ${esc(s.nota_admin)}</div>` : ''}${fotos(s.fotos)}</div>`).join('') || '<p class="mut">Sin solicitudes.</p>'}</div></div>
       <div class="card"><h3>Solicitud de alquiler</h3>${app && app.enviada ? `<p class="small" style="margin:0"><span class="pill">${esc(app.estado)}</span> Enviada el ${fmtD(app.enviada)}</p><details><summary class="small">Ver datos de la solicitud</summary><div class="scroll"><table><tbody>${[['Nombre','nombre'],['Teléfono','tel'],['Correo','email'],['Patrono','patrono'],['Puesto','puesto'],['Ingreso mensual','ingreso'],['Ocupantes','ocup'],['Mascotas','mascotas'],['Vehículos','vehic'],['Referencia 1','ref1'],['Referencia 2','ref2']].map(([l, k]) => `<tr><th>${l}</th><td>${esc(k === 'ingreso' && ad[k] ? money(ad[k]) : ad[k] || '—')}</td></tr>`).join('')}</tbody></table></div></details>` : `<p class="mut" style="margin:0">${t.nombre ? 'El inquilino no ha enviado una solicitud por el portal.' : 'El inquilino aún no tiene cuenta en el portal.'}</p>`}</div></div>`;
     }).join('<hr class="sep">');
@@ -289,6 +351,9 @@ function renderAdmin() {
     ...S.apps.filter(a => a.estado === 'Recibida').map(a => `<div class="small">Solicitud de alquiler de ${goLink(a.usuario)}</div>`),
     ...S.docs.filter(d => d.estado === 'En revisión').map(d => `<div class="small">Documento de ${goLink(d.usuario)}: ${esc(d.nombre)}</div>`)];
   $('pendList').innerHTML = pend.length ? pend.join('') : '<p class="mut">Todo revisado.</p>';
+  const oa = S.contratos.filter(c => c.activo !== false && c.administrada !== false).map(c => ({c, rows:ownerRows(c).filter(r => r.pend)})).filter(x => x.rows.length);
+  $('duePend').innerHTML = oa.length ? oa.map(({c, rows}) => { const du = duenoDe(c), dueno = c.cobro === 'dueno', tot = rows.reduce((t, r) => t + (dueno ? r.cargo : r.neto), 0);
+    return `<div class="row between"><span><button type="button" class="link" data-con="${c.id}">${esc(du ? du.nombre : c.unidad)}</button><br><span class="small mut">${esc(c.unidad)} · ${dueno ? 'te debe el cargo de' : 'por enviarle'} ${rows.map(r => fmtM(r.m)).join(', ')}</span></span><b style="color:var(${dueno ? '--bad' : '--warn'})">${money(tot)}</b></div>`; }).join('') : '<p class="mut">Todo al día con los dueños.</p>';
   const vence = S.contratos.filter(c => c.activo !== false && finInfo(c) && finInfo(c).d <= 60).sort((a, b) => a.fin < b.fin ? -1 : 1);
   $('venceList').innerHTML = vence.length ? vence.map(c => `<div class="row between"><span><button type="button" class="link" data-con="${c.id}">${esc(c.nombre)}</button><br><span class="small mut">${esc(c.unidad)} · ${esc(finInfo(c).txt)}</span></span>${finPill(c)}</div>`).join('') : '<p class="mut">Ningún contrato vence en los próximos 60 días.</p>';
 
@@ -330,6 +395,7 @@ function conForm(c) {
     <div><label for="kUni">Propiedad / unidad</label><input id="kUni" required value="${esc(c.unidad)}"></div>
     <div><label for="kDue">Dueño</label><select id="kDue"><option value="">— Sin dueño asignado —</option>${S.duenos.map(d => `<option value="${d.id}"${d.id === c.propietario ? ' selected' : ''}>${esc(d.nombre)}</option>`).join('')}</select></div>
     <div><label for="kAdm">Tipo de servicio</label><select id="kAdm"><option value="1"${c.administrada !== false ? ' selected' : ''}>Administrado (cobro de renta y recargos)</option><option value="0"${c.administrada === false ? ' selected' : ''}>Solo arrendamiento (paga directo al dueño)</option></select></div>
+    <div><label for="kCobro">¿A quién le paga la renta el inquilino?</label><select id="kCobro"><option value="ps"${c.cobro !== 'dueno' ? ' selected' : ''}>A Property Solutions (descuento el cargo y envío el resto al dueño)</option><option value="dueno"${c.cobro === 'dueno' ? ' selected' : ''}>Directo al dueño (el dueño me paga el cargo)</option></select></div>
     <div><label for="kRen">Renta mensual</label><input id="kRen" type="number" min="0" step="0.01" value="${esc(c.renta)}"></div>
     <div><label for="kDia">Día de pago</label><input id="kDia" type="number" min="1" max="28" value="${esc(c.dia || 1)}"></div>
     <div><label for="kCargo">Cargo de administración (mensual, lo paga el dueño)</label><input id="kCargo" type="number" min="0" step="0.01" list="cargosList" value="${c.id ? esc(cargoDe(c) || '') : ''}" placeholder="Ej. 75"><datalist id="cargosList"><option value="50"><option value="75"><option value="100"><option value="150"></datalist></div>
@@ -353,7 +419,7 @@ function renderConDetail() {
   <div class="card stack-v"><div class="row between"><h2 style="margin:0">${esc(c.nombre)} · ${esc(c.unidad)}</h2>${finPill(c)}</div>
    <p class="small" style="margin:0">${c.fin ? esc(finInfo(c).txt) : 'Sin fecha de vencimiento'}${du ? ' · Dueño: ' + esc(du.nombre) + (du.usuario ? ' (con cuenta)' : ' (sin cuenta)') : ''}</p>
    <p class="small" style="margin:0">${t ? `Inquilino con cuenta: <button type="button" class="link" data-sel="${t.id}">${esc(t.nombre)}</button>` : `Inquilino sin cuenta todavía · código <b>${esc(c.codigo || '—')}</b> <button type="button" class="ghost small" data-copyinv="${c.id}">Copiar invitación</button>`}</p></div>
-  ${c.administrada === false ? '' : `${payCard(c, c.nombre)}
+  ${c.administrada === false ? '' : c.cobro === 'dueno' ? ownerLedger(c, true) : `${payCard(c, c.nombre)}
   <div class="card"><h3>Estado de cuenta</h3><div class="scroll">${ledTable(c, true)}</div></div>
   <form class="card stack-v" id="fPago" data-cid="${c.id}"><h3>Registrar pago</h3><div class="g2">
     <div><label for="pMes">Aplicar al mes</label><select id="pMes">${(k ? k.rows.map(r => r.m).reverse() : [curYM()]).map(m => `<option value="${m}"${owe && owe.m === m ? ' selected' : ''}>${fmtM(m)}</option>`).join('')}</select></div>
@@ -361,7 +427,8 @@ function renderConDetail() {
     <div><label for="pFec">Fecha</label><input id="pFec" type="date" value="${dstr(today())}" required></div>
     <div><label for="pMet">Método</label><select id="pMet">${METODOS.map(m => `<option>${m}</option>`).join('')}</select></div></div>
     <div class="row"><button>Registrar pago</button></div><p class="msg" id="pMsg"></p>
-    <div class="list small">${S.pagos.filter(x => x.contrato === c.id).map(x => `<div class="row between"><span>${fmtD(x.fecha)} · ${money(x.monto)} · ${esc(x.metodo)} · aplicado a ${fmtM(x.mes.slice(0, 7))}</span><button type="button" class="ghost small" data-delpago="${x.id}">Borrar</button></div>`).join('') || '<p class="mut">Sin pagos registrados.</p>'}</div></form>`}
+    <div class="list small">${S.pagos.filter(x => x.contrato === c.id).map(x => `<div class="row between"><span>${fmtD(x.fecha)} · ${money(x.monto)} · ${esc(x.metodo)} · aplicado a ${fmtM(x.mes.slice(0, 7))}</span><button type="button" class="ghost small" data-delpago="${x.id}">Borrar</button></div>`).join('') || '<p class="mut">Sin pagos registrados.</p>'}</div></form>
+  ${ownerLedger(c, true)}`}
   <div class="card stack-v"><h3 style="margin:0">Contrato firmado (PDF de DocuSign)</h3>
    ${c.pdf_path ? `<div class="row"><button type="button" class="ghost" data-file="${esc(c.pdf_path)}">Ver ${esc(c.pdf_nombre || 'contrato')}</button><button type="button" class="link small" id="kPdfDel">Quitar</button></div>` : '<p class="small mut" style="margin:0">Descarga el PDF firmado de DocuSign y súbelo aquí. El inquilino y el dueño podrán verlo.</p>'}
    <label class="btn ghost" style="cursor:pointer;align-self:flex-start">${c.pdf_path ? 'Reemplazar PDF' : 'Subir PDF'}<input type="file" id="kPdf" accept="application/pdf" hidden></label><p class="msg" id="kPdfMsg"></p></div>
@@ -521,9 +588,15 @@ const copy = async (text, msgId) => { try { await navigator.clipboard.writeText(
 const inviteMsg = c => `Hola ${c.nombre.split(' ')[0]}, te damos la bienvenida al portal de ${S.cfg.nombre || 'la administración'}: ${location.origin + location.pathname}\nPulsa "Crear cuenta" y escribe este código de invitación: ${c.codigo}\nAllí podrás solicitar servicios, ver tus pagos y subir documentos.`;
 
 document.addEventListener('click', async e => {
-  const d = e.target.closest('[data-file],[data-sel],[data-con],[data-delfoto],[data-duinv],[data-duedit],[data-dudel],[data-deldoc],[data-exento],[data-delpago],[data-avok],[data-avno],[data-rsave],[data-dok],[data-dno],[data-copyinv],[data-delcon]');
+  const d = e.target.closest('[data-print],[data-oapay],[data-oadel],[data-rmsend],[data-rmdel],[data-file],[data-sel],[data-con],[data-delfoto],[data-duinv],[data-duedit],[data-dudel],[data-deldoc],[data-exento],[data-delpago],[data-avok],[data-avno],[data-rsave],[data-dok],[data-dno],[data-copyinv],[data-delcon]');
   if (!d) return; const ds = d.dataset;
   if (d.closest('#conDetail') && !ds.file) $('conDetail').dataset.id = '';
+  if (ds.print) { const [k, cid, m] = ds.print.split('|'); return printDoc(k, cid, m); }
+  if (ds.oapay || ds.rmsend) { const [cid, m] = (ds.oapay || ds.rmsend).split('|'), c = S.contratos.find(x => x.id === cid), r = ownerRows(c).find(x => x.m === m), mt = ($('om-' + cid) || {}).value || '';
+    return run('foot', () => ds.oapay ? sb.from('pagos_adm').insert({contrato:cid, mes:m + '-01', monto:r.cargo, fecha:dstr(today()), metodo:mt})
+      : sb.from('remesas').insert({contrato:cid, mes:m + '-01', cobrado:r.cobrado, cargo:r.cargo, monto:r.neto, fecha:dstr(today()), metodo:mt})); }
+  if (ds.oadel) { if (!confirm('¿Quitar este pago del dueño?')) return; return run('foot', () => sb.from('pagos_adm').delete().eq('id', ds.oadel)); }
+  if (ds.rmdel) { if (!confirm('¿Quitar este envío al dueño?')) return; return run('foot', () => sb.from('remesas').delete().eq('id', ds.rmdel)); }
   if (ds.file) return openFile(ds.file);
   if (ds.sel) { sel = ds.sel; $('tDetail').dataset.id = ''; if (location.hash !== '#clientes') location.hash = 'clientes'; renderAdmin(); $('tDetail').scrollIntoView({block:'start'}); return; }
   if (ds.con) { conSel = ds.con; conNew = false; $('conDetail').dataset.id = ''; if (location.hash !== '#contratos') location.hash = 'contratos'; renderContratos(); $('conDetail').scrollIntoView({block:'start'}); return; }
@@ -561,7 +634,7 @@ document.addEventListener('submit', async e => {
   if (f.id === 'fPago') { e.preventDefault(); const cid = f.dataset.cid; $('conDetail').dataset.id = '';
     run('pMsg', () => sb.from('pagos').insert({contrato:cid, mes:$('pMes').value + '-01', monto:+$('pMon').value, fecha:$('pFec').value, metodo:$('pMet').value}), 'Pago registrado.'); }
   if (f.id === 'fK') { e.preventDefault();
-    const row = {nombre:val('kNom'), email:val('kEmail'), telefono:val('kTel'), unidad:val('kUni'), propietario:$('kDue').value || null, administrada:$('kAdm').value === '1',
+    const row = {nombre:val('kNom'), email:val('kEmail'), telefono:val('kTel'), unidad:val('kUni'), propietario:$('kDue').value || null, administrada:$('kAdm').value === '1', cobro:$('kCobro').value,
       renta:+$('kRen').value || 0, dia:+$('kDia').value || 1, deposito:+$('kDep').value || 0, inicio:($('kIni').value || curYM()) + '-01', fin:$('kFin').value || null, instr_pago:val('kPago')};
     const id = f.dataset.cid; $('conDetail').dataset.id = '';
     const cargo = +$('kCargo').value || 0;
