@@ -131,10 +131,10 @@ const TT = [['inicio','Inicio'],['servicio','Solicitar servicio'],['pagos','Pago
 const TA = [['panel','Panel'],['clientes','Clientes'],['cuentas','Crear cuenta'],['solicitudes','Solicitudes'],['ajustes','Ajustes']];
 function tabs() {
   if (S.recovery) return [['clave','Nueva contraseña']];
-  const K = ['contacto','Contáctanos'];
-  if (!S.session) return [['acceso','Iniciar sesión'], K];
-  if (!S.ready) return [['inicio','Inicio'], K];
-  return [...(isAdmin() ? TA : TT), K];
+  const K = [['servicios','Nuestros servicios'], ['contacto','Contáctanos']];
+  if (!S.session) return [['acceso','Iniciar sesión'], ...K];
+  if (!S.ready) return [['inicio','Inicio'], ...K];
+  return [...(isAdmin() ? TA : TT), ...K];
 }
 function route() {
   const ts = tabs(), h = location.hash.slice(1), cur = ts.some(t => t[0] === h) ? h : ts[0][0];
