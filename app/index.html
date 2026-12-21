@@ -132,13 +132,23 @@
  </form>
 </section>
 
+<!-- ========== INQUILINO: MI CONTRATO ========== -->
+<section class="view" id="v-contrato" hidden>
+ <div id="myCon" class="stack-v"></div>
+</section>
+
+<!-- ========== DUEÑO: MIS PROPIEDADES ========== -->
+<section class="view" id="v-propiedades" hidden>
+ <div id="ownBox" class="stack-v"></div>
+</section>
+
 <!-- ========== INQUILINO: INICIO ========== -->
 <section class="view" id="v-inicio" hidden>
  <div class="hero">
   <div id="payAlert"></div>
   <div class="card stack-v">
    <h3>Accesos rápidos</h3>
-   <div class="row"><a class="btn acc" href="#servicio">Solicitar servicio</a><a class="btn" href="#pagos">Ver pagos</a><a class="btn" href="#documentos">Subir documentos</a></div>
+   <div class="row"><a class="btn acc" href="#servicio">Solicitar servicio</a><a class="btn" href="#contrato">Mi contrato</a><a class="btn" href="#pagos">Ver pagos</a><a class="btn" href="#documentos">Subir documentos</a></div>
    <p class="small mut" id="contactBox" style="margin:0"></p>
   </div>
  </div>
@@ -270,6 +280,7 @@
    <div class="card"><h3>Pagos atrasados</h3><div id="lateList" class="list"></div></div>
    <div class="card"><h3>Solicitudes de servicio abiertas</h3><div id="openReqs" class="list"></div></div>
    <div class="card"><h3>Pendiente de revisar</h3><div id="pendList" class="list"></div></div>
+   <div class="card"><h3>Contratos por vencer</h3><div id="venceList" class="list"></div></div>
   </div>
  </div>
 </section>
@@ -282,25 +293,35 @@
  </div>
 </section>
 
-<!-- ========== ADMIN: CREAR CUENTA ========== -->
-<section class="view" id="v-cuentas" hidden>
- <div class="grid">
-  <form class="card stack-v" id="fInv">
-   <h2>Crear cuenta de inquilino</h2>
-   <p class="small mut" style="margin:0">Registra el contrato y el portal genera un código. Envíaselo al inquilino junto con el enlace del portal: al registrarse con ese código, su cuenta queda vinculada a este contrato.</p>
-   <div class="g2">
-    <div><label for="iNom">Nombre del inquilino</label><input id="iNom" required></div>
-    <div><label for="iUni">Propiedad / unidad</label><input id="iUni" required></div>
-    <div><label for="iRen">Renta mensual</label><input id="iRen" type="number" min="0" step="0.01" required></div>
-    <div><label for="iDia">Día de pago</label><input id="iDia" type="number" min="1" max="28" value="1" required></div>
-    <div><label for="iIni">Primer mes a cobrar</label><input id="iIni" type="month" required></div>
-    <div><label for="iTel">Teléfono (opcional)</label><input id="iTel" type="tel"></div>
-   </div>
-   <div><label for="iPago">Cómo paga este inquilino (opcional)</label><textarea id="iPago" placeholder="Déjalo vacío si paga a Property Solutions. Si paga directo al dueño, escribe aquí cómo: ATH Móvil 787-…, depósito en Banco … a nombre de …"></textarea></div>
-   <div class="row"><button class="acc">Crear cuenta y código</button></div><p class="msg" id="iMsg"></p>
-   <div id="iOut"></div>
+<!-- ========== ADMIN: CONTRATOS ========== -->
+<section class="view" id="v-contratos" hidden>
+ <div class="admin2">
+  <div class="card stack-v">
+   <div class="row between"><h3 style="margin:0">Contratos</h3><button type="button" id="conNew" class="small">+ Nuevo</button></div>
+   <input id="conSearch" placeholder="Buscar inquilino, unidad o dueño" aria-label="Buscar contrato">
+   <select id="conFilt" aria-label="Filtrar contratos"><option value="todos">Todos</option><option value="adm">Administrados</option><option value="arr">Solo arrendamiento</option><option value="vence">Vencen en 60 días</option><option value="vencido">Vencidos</option></select>
+   <div id="conList"></div>
+  </div>
+  <div id="conDetail" class="stack-v"><div class="card mut">Selecciona un contrato o crea uno nuevo.</div></div>
+ </div>
+</section>
+
+<!-- ========== ADMIN: DUEÑOS ========== -->
+<section class="view" id="v-duenos" hidden>
+ <div class="admin2">
+  <form class="card stack-v" id="fDueno">
+   <h3 style="margin:0" id="duTitle">Nuevo dueño</h3>
+   <p class="small mut" style="margin:0">El portal genera un código. Envíaselo al dueño con el enlace: al crear su cuenta con ese código podrá ver sus propiedades, contratos, pagos y fotos.</p>
+   <input type="hidden" id="duId">
+   <div><label for="duNom">Nombre</label><input id="duNom" required></div>
+   <div><label for="duEmail">Correo electrónico</label><input id="duEmail" type="email"></div>
+   <div><label for="duTel">Teléfono</label><input id="duTel" type="tel"></div>
+   <div><label for="duNota">Nota interna (opcional)</label><input id="duNota"></div>
+   <div class="row"><button id="duBtn">Crear dueño y código</button><button type="button" class="ghost" id="duCancel" hidden>Cancelar</button></div>
+   <p class="msg" id="duMsg"></p>
+   <div id="duOut"></div>
   </form>
-  <div class="card"><h2>Contratos</h2><div id="invList" class="list"></div></div>
+  <div class="card"><h3>Dueños</h3><div id="duList" class="list"></div></div>
  </div>
 </section>
 

@@ -113,3 +113,13 @@ h3.sect{font-size:13px;font-family:"Montserrat",sans-serif;font-weight:500;text-
 .cta{margin-top:44px;padding:32px;text-align:center;border:1px solid var(--line);background:#fff}
 .cta p{font-family:"Playfair Display",serif;font-size:21px;margin:0 0 16px}
 .steps li::before{font-variant-numeric:lining-nums}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+.thumbs figure{margin:0;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.thumb{padding:0;border:1px solid var(--line);background:var(--soft);width:100%;aspect-ratio:1;min-height:0;display:block;overflow:hidden}
+.thumb:hover:not(:disabled){background:var(--soft);border-color:var(--gold)}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.stack-pills{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+hr.sep{border:0;border-top:1px solid var(--line);margin:28px 0}
+details summary{cursor:pointer;margin:8px 0;color:var(--mut)}
+.tenant>span:first-child{flex:1 1 auto}
+.stack-pills{flex:none}
