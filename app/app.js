@@ -183,7 +183,7 @@ function conCard(c, admin) {
   return `<div class="card stack-v"><div class="row between"><h3 style="margin:0">Contrato · ${esc(c.unidad)}</h3>${f ? `<span class="pill ${f.cls}">${f.d < 0 ? 'Vencido' : f.d <= 60 ? 'Por vencer' : 'Vigente'}</span>` : ''}</div>
     ${f && f.d <= 60 ? `<div class="policy"><p><b>${esc(f.txt)}.</b> ${f.d < 0 ? 'Comunícate con la administración para renovar o coordinar la entrega.' : 'Si deseas renovar, comunícate con la administración.'}</p></div>` : ''}
     <table><tbody>${row('Inquilino', esc(c.nombre))}${row('Propiedad', esc(c.unidad))}${row('Dueño', du && (admin || isOwner()) ? esc(du.nombre) : '')}
-    ${row('Tipo', c.administrada === false ? 'Solo arrendamiento' : 'Administrado por ' + esc(S.cfg.nombre || 'Property Solutions'))}
+    ${row('Tipo', c.administrada === false ? 'Alquilada por Lizamar Rivera (solo arrendamiento)' : 'Administrado por ' + esc(S.cfg.nombre || 'Property Solutions'))}
     ${row('Cargo de administración', (admin || isOwner()) && c.administrada !== false && cargoDe(c) ? money(cargoDe(c)) + ' al mes' : '')}${row('Renta', +c.renta ? money(c.renta) + ' al mes · día ' + (+c.dia) : '')}${row('Depósito', +c.deposito ? money(c.deposito) : '')}
     ${row('Inicio', c.inicio ? fmtD(c.inicio) : '')}${row('Vencimiento', f ? esc(f.txt) : 'Sin fecha')}</tbody></table>
     <div><h3>Contrato firmado</h3>${c.pdf_path ? `<button type="button" class="btn ghost" data-file="${esc(c.pdf_path)}">Ver contrato (PDF)</button>` : '<p class="small mut" style="margin:0">La administración aún no ha subido el contrato firmado.</p>'}</div>
