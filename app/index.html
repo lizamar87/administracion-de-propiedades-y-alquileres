@@ -44,16 +44,21 @@
   </form>
   <form class="card stack-v" id="fReg">
    <h2>Crear cuenta / Registrarse</h2>
+   <fieldset class="tipo-pick"><legend>¿Quién eres?</legend>
+    <label><input type="radio" name="rTipo" value="inquilino" checked><span><b>Inquilino</b><small>Ya alquilo una propiedad</small></span></label>
+    <label><input type="radio" name="rTipo" value="propietario"><span><b>Dueño de propiedad</b><small>Property Solutions alquila o administra mi propiedad</small></span></label>
+    <label><input type="radio" name="rTipo" value="solicitante"><span><b>Quiero alquilar</b><small>Voy a llenar una solicitud de alquiler</small></span></label>
+   </fieldset>
+   <div id="rCodBox"><label for="rCod">Código de invitación</label><input id="rCod" autocomplete="off" style="text-transform:uppercase" required>
+    <p class="small mut" id="rCodHelp" style="margin:6px 0 0">Escribe el código que te envió Property Solutions. Si no lo tienes, pídelo al 787-671-7343.</p></div>
    <div class="g2">
     <div><label for="rNom">Nombre completo</label><input id="rNom" required autocomplete="name"></div>
     <div><label for="rTel">Teléfono</label><input id="rTel" type="tel" required autocomplete="tel"></div>
     <div><label for="rEmail">Correo electrónico</label><input id="rEmail" type="email" required autocomplete="email"></div>
     <div><label for="rPass">Contraseña (mínimo 8)</label><input id="rPass" type="password" minlength="8" required autocomplete="new-password"></div>
-    <div><label for="rTipo">Soy</label><select id="rTipo"><option value="inquilino">Inquilino actual</option><option value="solicitante">Solicitante (quiero alquilar)</option></select></div>
-    <div><label for="rUni">Propiedad / unidad</label><input id="rUni" placeholder="Ej. Apto 2B"></div>
+    <div id="rUniBox"><label for="rUni">Propiedad / unidad</label><input id="rUni" placeholder="Ej. Apto 2B"></div>
    </div>
-   <div><label for="rCod">Código de invitación (si te dieron uno)</label><input id="rCod" autocomplete="off" style="text-transform:uppercase"></div>
-   <label class="chk"><input type="checkbox" id="rAcepta" required> Acepto que la administración use estos datos para gestionar mi alquiler.</label>
+   <label class="chk"><input type="checkbox" id="rAcepta" required> Acepto que la administración use estos datos para gestionar mi cuenta.</label>
    <div class="row"><button class="acc">Crear mi cuenta</button></div>
    <p class="msg" id="rMsg"></p>
   </form>

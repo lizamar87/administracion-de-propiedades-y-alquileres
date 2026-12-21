@@ -202,3 +202,14 @@ create policy "ver pagos adm" on public.pagos_adm for select using (public.is_ad
 create policy "admin pagos adm" on public.pagos_adm for all using (public.is_admin()) with check (public.is_admin());
 create policy "ver remesas" on public.remesas for select using (public.is_admin() or public.soy_dueno_contrato(contrato));
 create policy "admin remesas" on public.remesas for all using (public.is_admin()) with check (public.is_admin());
+
+-- ---------- Revisar el código antes de crear la cuenta (solo responde sí o no) ----------
+create or replace function public.codigo_valido(p_codigo text, p_tipo text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select case p_tipo
+    when 'propietario' then exists(select 1 from public.propietarios where codigo = upper(trim(p_codigo)) and usuario is null)
+    when 'inquilino' then exists(select 1 from public.contratos where codigo = upper(trim(p_codigo)) and inquilino is null)
+    else false end;
+$$;
+revoke execute on function public.codigo_valido(text, text) from public;
+grant execute on function public.codigo_valido(text, text) to anon, authenticated;

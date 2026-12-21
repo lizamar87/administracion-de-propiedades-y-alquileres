@@ -524,14 +524,27 @@ $('forgot').addEventListener('click', async () => {
   const {error} = await sb.auth.resetPasswordForEmail(email, {redirectTo: location.origin + location.pathname});
   say('lMsg', error ? errText(error) : 'Te enviamos un correo con el enlace para crear una nueva contraseña.', !!error);
 });
+const regTipo = () => (document.querySelector('input[name="rTipo"]:checked') || {}).value || 'inquilino';
+function syncReg() {
+  const t = regTipo(), code = t !== 'solicitante';
+  $('rCodBox').hidden = !code; $('rCod').required = code; $('rUniBox').hidden = t === 'propietario';
+  $('rCodHelp').textContent = t === 'propietario' ? 'Escribe el código de dueño que te envió Property Solutions. Si no lo tienes, pídelo al 787-671-7343.'
+    : 'Escribe el código de tu contrato que te envió Property Solutions. Si no lo tienes, pídelo al 787-671-7343.';
+}
+document.querySelectorAll('input[name="rTipo"]').forEach(r => r.addEventListener('change', syncReg)); syncReg();
 $('fReg').addEventListener('submit', async e => {
   e.preventDefault(); if (!sb) return;
+  const tipo = regTipo(), cod = tipo === 'solicitante' ? '' : val('rCod').toUpperCase();
+  if (cod) { say('rMsg', 'Revisando el código…');
+    const r = await sb.rpc('codigo_valido', {p_codigo:cod, p_tipo:tipo});
+    if (r.error) { say('rMsg', errText(r.error), 1); return; }
+    if (!r.data) { say('rMsg', tipo === 'propietario' ? 'Ese código de dueño no es válido o ya se usó. Revísalo o pide uno nuevo a Property Solutions.' : 'Ese código de contrato no es válido o ya se usó. Revísalo o pide uno nuevo a Property Solutions.', 1); $('rCod').focus(); return; } }
   say('rMsg', 'Creando cuenta…');
   const {data, error} = await sb.auth.signUp({email:val('rEmail'), password:$('rPass').value, options:{
     emailRedirectTo: location.origin + location.pathname,
-    data:{nombre:val('rNom'), telefono:val('rTel'), tipo:$('rTipo').value, unidad:val('rUni'), codigo:val('rCod').toUpperCase()}}});
+    data:{nombre:val('rNom'), telefono:val('rTel'), tipo, unidad:tipo === 'propietario' ? '' : val('rUni'), codigo:cod}}});
   if (error) { say('rMsg', errText(error), 1); return; }
-  $('fReg').reset();
+  $('fReg').reset(); syncReg();
   say('rMsg', data.session ? '¡Cuenta creada!' : '¡Cuenta creada! Revisa tu correo y pulsa el enlace de confirmación para entrar.');
 });
 $('fClave').addEventListener('submit', async e => {
