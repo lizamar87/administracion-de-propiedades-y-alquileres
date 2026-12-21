@@ -69,3 +69,7 @@ td.n{text-align:end;font-variant-numeric:tabular-nums}
 footer{color:var(--mut);font-size:12px;letter-spacing:.06em;border-top:1px solid var(--line)}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+h1.brand{margin:0 0 10px;letter-spacing:0}
+h1.brand::after{display:none}
+.logo{display:block;width:clamp(200px,30vw,300px);height:auto}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
