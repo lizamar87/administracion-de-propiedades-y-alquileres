@@ -140,3 +140,22 @@ grant execute on function public.soy_dueno_de(uuid) to authenticated;
 revoke execute on function public.handle_new_user() from public, anon, authenticated;
 revoke execute on function public.reclamar_codigo(text) from public, anon;
 grant execute on function public.reclamar_codigo(text) to authenticated;
+
+-- ---------- Cargo mensual de administración (lo ven solo la administración y el dueño) ----------
+create table if not exists public.cargos_adm (
+  contrato uuid primary key references public.contratos(id) on delete cascade,
+  monto numeric(10,2) not null default 0 check (monto >= 0),
+  updated_at timestamptz not null default now()
+);
+create or replace function public.soy_dueno_contrato(c uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from public.contratos k join public.propietarios p on p.id = k.propietario
+    where k.id = c and p.usuario = auth.uid());
+$$;
+revoke execute on function public.soy_dueno_contrato(uuid) from public, anon;
+grant execute on function public.soy_dueno_contrato(uuid) to authenticated;
+alter table public.cargos_adm enable row level security;
+drop policy if exists "ver cargo" on public.cargos_adm;
+drop policy if exists "admin cargo" on public.cargos_adm;
+create policy "ver cargo" on public.cargos_adm for select using (public.is_admin() or public.soy_dueno_contrato(contrato));
+create policy "admin cargo" on public.cargos_adm for all using (public.is_admin()) with check (public.is_admin());

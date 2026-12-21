@@ -41,7 +41,7 @@ const C = window.PORTAL_CONFIG || {};
 const configured = C.SUPABASE_URL && !/PEGA-AQUI/.test(C.SUPABASE_URL) && C.SUPABASE_ANON_KEY && !/PEGA-AQUI/.test(C.SUPABASE_ANON_KEY);
 const sb = configured && window.supabase ? window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY) : null;
 
-const S = {session:null, prof:null, cfg:{}, contratos:[], pagos:[], exen:[], avisos:[], sols:[], docs:[], apps:[], profiles:[], duenos:[], fotosE:[], ready:false, recovery:false};
+const S = {session:null, prof:null, cfg:{}, contratos:[], pagos:[], exen:[], avisos:[], sols:[], docs:[], apps:[], profiles:[], duenos:[], fotosE:[], cargos:[], ready:false, recovery:false};
 let sel = null;
 const uid = () => S.session && S.session.user.id;
 const isAdmin = () => S.prof && S.prof.rol === 'admin';
@@ -50,17 +50,17 @@ const isOwner = () => !isAdmin() && S.duenos.some(d => d.usuario === uid());
 async function load() {
   if (!sb || !S.session) { S.ready = true; render(); return; }
   const q = t => sb.from(t).select('*');
-  const [p, cfg, con, pag, ex, av, so, doc, ap, prs, du, fe] = await Promise.all([
+  const [p, cfg, con, pag, ex, av, so, doc, ap, prs, du, fe, ca] = await Promise.all([
     sb.from('profiles').select('*').eq('id', uid()).maybeSingle(),
     sb.from('config').select('*').eq('id', 1).maybeSingle(),
     q('contratos').order('nombre'), q('pagos').order('fecha', {ascending:false}), q('exenciones'),
     q('avisos_pago').order('created_at', {ascending:false}), q('solicitudes').order('created_at', {ascending:false}),
     q('documentos').order('created_at', {ascending:false}), q('aplicaciones'),
-    q('profiles').order('nombre'), q('propietarios').order('nombre'), q('fotos_estado').order('created_at')]);
-  const firstErr = [p, cfg, con, pag, ex, av, so, doc, ap, prs, du, fe].find(r => r.error);
+    q('profiles').order('nombre'), q('propietarios').order('nombre'), q('fotos_estado').order('created_at'), q('cargos_adm')]);
+  const firstErr = [p, cfg, con, pag, ex, av, so, doc, ap, prs, du, fe, ca].find(r => r.error);
   if (firstErr) $('foot').textContent = errText(firstErr.error);
   S.prof = p.data; S.cfg = cfg.data || {}; S.contratos = con.data || []; S.pagos = pag.data || []; S.exen = ex.data || [];
-  S.avisos = av.data || []; S.sols = so.data || []; S.docs = doc.data || []; S.apps = ap.data || []; S.profiles = prs.data || []; S.duenos = du.data || []; S.fotosE = fe.data || [];
+  S.avisos = av.data || []; S.sols = so.data || []; S.docs = doc.data || []; S.apps = ap.data || []; S.profiles = prs.data || []; S.duenos = du.data || []; S.fotosE = fe.data || []; S.cargos = ca.data || [];
   S.ready = true;
   render();
 }
@@ -175,6 +175,7 @@ function finInfo(c) {
 }
 const finPill = c => { const f = finInfo(c); return f ? `<span class="pill ${f.cls}">${f.d < 0 ? 'Vencido' : f.d + ' días'}</span>` : '<span class="pill">Sin fecha fin</span>'; };
 const duenoDe = c => S.duenos.find(d => d.id === c.propietario);
+const cargoDe = c => +((S.cargos.find(x => x.contrato === c.id) || {}).monto) || 0;
 const thumbs = (list, del) => list.length ? `<div class="thumbs">${list.map(f => `<figure><button type="button" class="thumb" data-file="${esc(f.path)}" aria-label="Abrir foto ${esc(f.nombre)}"><img data-sign="${esc(f.path)}" alt=""></button>${del ? `<button type="button" class="link small" data-delfoto="${f.id}">Quitar</button>` : ''}</figure>`).join('')}</div>` : '<p class="small mut" style="margin:0">Sin fotos todavía.</p>';
 function conCard(c, admin) {
   const f = finInfo(c), du = duenoDe(c), fe = S.fotosE.filter(x => x.contrato === c.id);
@@ -183,7 +184,7 @@ function conCard(c, admin) {
     ${f && f.d <= 60 ? `<div class="policy"><p><b>${esc(f.txt)}.</b> ${f.d < 0 ? 'Comunícate con la administración para renovar o coordinar la entrega.' : 'Si deseas renovar, comunícate con la administración.'}</p></div>` : ''}
     <table><tbody>${row('Inquilino', esc(c.nombre))}${row('Propiedad', esc(c.unidad))}${row('Dueño', du && (admin || isOwner()) ? esc(du.nombre) : '')}
     ${row('Tipo', c.administrada === false ? 'Solo arrendamiento' : 'Administrado por ' + esc(S.cfg.nombre || 'Property Solutions'))}
-    ${row('Renta', +c.renta ? money(c.renta) + ' al mes · día ' + (+c.dia) : '')}${row('Depósito', +c.deposito ? money(c.deposito) : '')}
+    ${row('Cargo de administración', (admin || isOwner()) && c.administrada !== false && cargoDe(c) ? money(cargoDe(c)) + ' al mes' : '')}${row('Renta', +c.renta ? money(c.renta) + ' al mes · día ' + (+c.dia) : '')}${row('Depósito', +c.deposito ? money(c.deposito) : '')}
     ${row('Inicio', c.inicio ? fmtD(c.inicio) : '')}${row('Vencimiento', f ? esc(f.txt) : 'Sin fecha')}</tbody></table>
     <div><h3>Contrato firmado</h3>${c.pdf_path ? `<button type="button" class="btn ghost" data-file="${esc(c.pdf_path)}">Ver contrato (PDF)</button>` : '<p class="small mut" style="margin:0">La administración aún no ha subido el contrato firmado.</p>'}</div>
     <div><h3>Fotos de entrega de la propiedad</h3>${thumbs(fe.filter(x => x.etapa === 'entrega'))}</div>
@@ -278,7 +279,7 @@ function renderAdmin() {
   const late = conC.filter(x => x.k && x.k.late.length);
   const open = S.sols.filter(s => !['Completada','Cancelada'].includes(s.estado));
   const cobrado = S.pagos.filter(p => p.mes.slice(0, 7) === ym).reduce((s, p) => s + (+p.monto || 0), 0);
-  $('kpis').innerHTML = [['Clientes', cl.length], ['En atraso', money(late.reduce((s, x) => s + x.k.lateAmt, 0)), late.length], ['Cobrado en ' + MES[today().getMonth()], money(cobrado)], ['Solicitudes abiertas', open.length, open.some(s => s.urgencia === 'Emergencia')]]
+  $('kpis').innerHTML = [['Clientes', cl.length], ['En atraso', money(late.reduce((s, x) => s + x.k.lateAmt, 0)), late.length], ['Cobrado en ' + MES[today().getMonth()], money(cobrado)], ['Solicitudes abiertas', open.length, open.some(s => s.urgencia === 'Emergencia')], ['Administración al mes', money(S.contratos.filter(c => c.activo !== false && c.administrada !== false && !(finInfo(c) && finInfo(c).d < 0)).reduce((t, c) => t + cargoDe(c), 0))]]
     .map(([l, v, a]) => `<div class="card kpi"><span class="small mut">${l}</span><b style="${a ? 'color:var(--bad)' : ''}">${v}</b></div>`).join('');
   const who = c => c.inquilino ? goLink(c.inquilino) : esc(c.nombre) + ' <span class="small mut">(sin registrarse)</span>';
   $('lateList').innerHTML = late.length ? late.map(x => `<div class="row between"><span>${who(x.c)}<br><span class="small mut">${esc(x.c.unidad)} · ${x.k.late.map(r => fmtM(r.m)).join(', ')}</span></span><b style="color:var(--bad)">${money(x.k.lateAmt)}</b></div>`).join('') : '<p class="mut">Nadie está atrasado.</p>';
@@ -315,7 +316,7 @@ function renderContratos() {
   const f = $('conFilt').value, q = $('conSearch').value.toLowerCase();
   const list = S.contratos.filter(c => conMatches(c, f, q));
   $('conList').innerHTML = list.length ? list.map(c => { const k = calc(c), du = duenoDe(c);
-    return `<button type="button" class="tenant" data-con="${c.id}" aria-pressed="${c.id === conSel && !conNew}"><span><b>${esc(c.nombre)}</b><br><span class="small mut">${esc(c.unidad)}${du ? ' · ' + esc(du.nombre) : ''} · ${c.administrada === false ? 'Arrendamiento' : 'Administrado'}</span></span><span class="stack-pills">${finPill(c)}${k && k.late.length ? `<span class="pill p-bad">${money(k.lateAmt)}</span>` : ''}</span></button>`; }).join('') : '<p class="mut">No hay contratos con ese filtro.</p>';
+    return `<button type="button" class="tenant" data-con="${c.id}" aria-pressed="${c.id === conSel && !conNew}"><span><b>${esc(c.nombre)}</b><br><span class="small mut">${esc(c.unidad)}${du ? ' · ' + esc(du.nombre) : ''} · ${c.administrada === false ? 'Arrendamiento' : 'Administrado' + (cargoDe(c) ? ' · ' + money(cargoDe(c)) + '/mes' : '')}</span></span><span class="stack-pills">${finPill(c)}${k && k.late.length ? `<span class="pill p-bad">${money(k.lateAmt)}</span>` : ''}</span></button>`; }).join('') : '<p class="mut">No hay contratos con ese filtro.</p>';
   renderConDetail();
   hydrate();
 }
@@ -331,6 +332,7 @@ function conForm(c) {
     <div><label for="kAdm">Tipo de servicio</label><select id="kAdm"><option value="1"${c.administrada !== false ? ' selected' : ''}>Administrado (cobro de renta y recargos)</option><option value="0"${c.administrada === false ? ' selected' : ''}>Solo arrendamiento (paga directo al dueño)</option></select></div>
     <div><label for="kRen">Renta mensual</label><input id="kRen" type="number" min="0" step="0.01" value="${esc(c.renta)}"></div>
     <div><label for="kDia">Día de pago</label><input id="kDia" type="number" min="1" max="28" value="${esc(c.dia || 1)}"></div>
+    <div><label for="kCargo">Cargo de administración (mensual, lo paga el dueño)</label><input id="kCargo" type="number" min="0" step="0.01" list="cargosList" value="${c.id ? esc(cargoDe(c) || '') : ''}" placeholder="Ej. 75"><datalist id="cargosList"><option value="50"><option value="75"><option value="100"><option value="150"></datalist></div>
     <div><label for="kDep">Depósito</label><input id="kDep" type="number" min="0" step="0.01" value="${esc(c.deposito || '')}"></div>
     <div><label for="kIni">Primer mes a cobrar</label><input id="kIni" type="month" required value="${esc(c.inicio ? c.inicio.slice(0, 7) : curYM())}"></div>
     <div><label for="kFin">Fecha de vencimiento del contrato</label><input id="kFin" type="date" value="${esc(c.fin || '')}"></div>
@@ -562,10 +564,12 @@ document.addEventListener('submit', async e => {
     const row = {nombre:val('kNom'), email:val('kEmail'), telefono:val('kTel'), unidad:val('kUni'), propietario:$('kDue').value || null, administrada:$('kAdm').value === '1',
       renta:+$('kRen').value || 0, dia:+$('kDia').value || 1, deposito:+$('kDep').value || 0, inicio:($('kIni').value || curYM()) + '-01', fin:$('kFin').value || null, instr_pago:val('kPago')};
     const id = f.dataset.cid; $('conDetail').dataset.id = '';
-    if (id) { run('kMsg', () => sb.from('contratos').update(row).eq('id', id), 'Contrato guardado.'); return; }
+    const cargo = +$('kCargo').value || 0;
+    if (id) { run('kMsg', async () => { const r = await sb.from('contratos').update(row).eq('id', id); if (r.error) throw r.error; return sb.from('cargos_adm').upsert({contrato:id, monto:cargo, updated_at:new Date().toISOString()}); }, 'Contrato guardado.'); return; }
     row.codigo = genCode();
     const r = await sb.from('contratos').insert(row).select().single();
     if (r.error) { say('kMsg', errText(r.error), 1); return; }
+    if (cargo) await sb.from('cargos_adm').upsert({contrato:r.data.id, monto:cargo});
     conNew = false; conSel = r.data.id; await load();
     say('kMsg', 'Contrato creado. Copia la invitación de arriba y envíasela al inquilino.'); }
   if (f.id === 'fDueno') { e.preventDefault();
