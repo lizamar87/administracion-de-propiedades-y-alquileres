@@ -72,7 +72,7 @@ function months(from, to) {
 }
 function calc(c) {
   if (!c || !(+c.renta) || !c.inicio) return null;
-  const cfg = S.cfg, t = today(), g = +cfg.gracia || 0, fijo = +cfg.fijo || 0, dia = +cfg.diario || 0, max = +cfg.maximo || 0;
+  const cfg = S.cfg, t = today(), g = +cfg.gracia || 0, fijo = +cfg.fijo || 0, dia = +cfg.diario || 0, max = +cfg.maximo || 0, d2 = +cfg.dias2 || 0, f2 = +cfg.fijo2 || 0;
   const renta = +c.renta, dp = Math.min(28, Math.max(1, +c.dia || 1));
   const pays = S.pagos.filter(p => p.contrato === c.id);
   const exen = new Set(S.exen.filter(e => e.contrato === c.id).map(e => e.mes.slice(0, 7)));
@@ -83,7 +83,7 @@ function calc(c) {
     for (const p of ps) { cum += +p.monto || 0; if (!full && cum >= renta) full = pd(p.fecha); }
     const end = full || t, late = end > lim, days = Math.max(0, Math.round((end - due) / 864e5));
     let fee = 0;
-    if (late && !exen.has(m)) { fee = fijo + dia * Math.max(0, days - g); if (max > 0) fee = Math.min(fee, max); }
+    if (late && !exen.has(m)) { fee = (d2 && f2 && days >= d2 ? f2 : fijo) + dia * Math.max(0, days - g); if (max > 0) fee = Math.min(fee, max); }
     const bal = Math.round((renta + fee - cum) * 100) / 100;
     const st = bal <= 0 ? 'Pagado' : t < due ? 'Por vencer' : t <= lim ? 'En periodo de gracia' : 'Atrasado';
     return {m, due, lim, renta, paid:cum, fee, bal, st, exento:exen.has(m)};
@@ -93,9 +93,11 @@ function calc(c) {
           fees:late.reduce((s, r) => s + r.fee, 0), next:owe.find(r => r.st !== 'Atrasado') || null};
 }
 function feeText() {
-  const f = +S.cfg.fijo || 0, d = +S.cfg.diario || 0, m = +S.cfg.maximo || 0, s = [];
+  const f = +S.cfg.fijo || 0, d = +S.cfg.diario || 0, m = +S.cfg.maximo || 0, d2 = +S.cfg.dias2 || 0, f2 = +S.cfg.fijo2 || 0, s = [];
   if (f) s.push(money(f)); if (d) s.push(money(d) + ' por cada día adicional');
-  let t = s.join(' más ') || '$0'; if (m) t += ` (máximo ${money(m)} al mes)`; return t;
+  let t = s.join(' más ') || '$0';
+  if (d2 && f2) t += `, que sube a ${money(f2)} si pasan ${d2} días o más desde la fecha de pago`;
+  if (m) t += ` (máximo ${money(m)} al mes)`; return t;
 }
 const longDate = d => d.toLocaleDateString('es-PR', {day:'numeric', month:'long'});
 function payCard(c, name) {
@@ -162,8 +164,9 @@ function renderTenant() {
   const card = payCard(c); $('payAlert').innerHTML = card; $('payAlert2').innerHTML = card;
   if (S.cfg.tel) { $('hTel').textContent = S.cfg.tel; $('hTel').href = 'tel:+1' + S.cfg.tel.replace(/\D/g, '').slice(-10); }
   if (S.cfg.mail) { $('hMail').textContent = S.cfg.mail.toLowerCase(); $('hMail').href = 'mailto:' + S.cfg.mail; }
-  $('contactBox').innerHTML = `Oficina: ${esc(S.cfg.tel || '—')}${S.cfg.mail ? ' · ' + esc(S.cfg.mail) : ''}<br>Emergencias de mantenimiento: <b>${esc(S.cfg.emer || '—')}</b> · Fuego o peligro: <b>911</b>`;
+  $('contactBox').innerHTML = `Oficina: ${esc(S.cfg.tel || '—')}${S.cfg.mail ? ' · ' + esc(S.cfg.mail) : ''}<br>Horario de oficina: ${esc(S.cfg.horario || 'lunes a viernes, 9:00 a.m. a 5:00 p.m.')}<br>Solo emergencias fuera de horario: <b>${esc(S.cfg.emer || '—')}</b> · Fuego o peligro: <b>911</b>`;
   $('emerTel').textContent = S.cfg.emer || 'la oficina';
+  $('horTxt').textContent = S.cfg.horario || 'lunes a viernes, 9:00 a.m. a 5:00 p.m.';
   const sols = S.sols.filter(s => s.usuario === me);
   const rq = s => `<div><div class="row between"><b>${esc(s.categoria)}</b><span class="pill ${s.estado === 'Completada' ? 'p-ok' : s.urgencia === 'Emergencia' ? 'p-bad' : ''}">${esc(s.estado)}</span></div>
     <div class="small mut">${fmtD(s.created_at)} · ${esc(s.urgencia)}${s.lugar ? ' · ' + esc(s.lugar) : ''}</div><div class="small">${esc(s.descripcion)}</div>
@@ -184,7 +187,7 @@ function renderTenant() {
   $('fCodigo').hidden = !!c;
   $('ledTable').innerHTML = ledTable(c);
   $('feeRule').textContent = `Recargo por atraso: ${feeText()}, después de ${+S.cfg.gracia || 0} días de gracia.`;
-  $('payInstr').textContent = S.cfg.instr || 'La administración publicará aquí las formas de pago.';
+  $('payInstr').textContent = (c && c.instr_pago) || S.cfg.instr || 'La administración publicará aquí las formas de pago.';
   const avs = S.avisos.filter(a => a.usuario === me);
   $('avisoList').innerHTML = avs.map(a => `<div class="row between"><span>${money(a.monto)} · ${fmtD(a.fecha)} · ${esc(a.metodo)}</span><span class="pill ${a.estado === 'Confirmado' ? 'p-ok' : a.estado === 'No recibido' ? 'p-bad' : ''}">${esc(a.estado)}</span></div>`).join('');
   if (!appFilled) fillApp(app ? app.datos : null);
@@ -271,6 +274,7 @@ function renderDetail() {
     <div><label for="dRen">Renta mensual</label><input id="dRen" type="number" min="0" step="0.01" value="${esc(c.renta)}"></div>
     <div><label for="dDia">Día de pago</label><input id="dDia" type="number" min="1" max="28" value="${esc(c.dia)}"></div>
     <div><label for="dIni">Primer mes a cobrar</label><input id="dIni" type="month" value="${esc(c.inicio.slice(0, 7))}"></div></div>
+    <div><label for="dPago">Cómo paga este inquilino (deja vacío para usar las instrucciones generales de Ajustes)</label><textarea id="dPago" placeholder="Ej. Paga directo al dueño: ATH Móvil 787-…, o depósito en Banco Popular a nombre de …">${esc(c.instr_pago || '')}</textarea></div>
     <div class="row"><button>Guardar contrato</button><button type="button" class="ghost" id="dUnlink">Desvincular</button></div><p class="msg" id="dConMsg"></p></form>
   <div class="card"><h3>Estado de cuenta</h3><div class="scroll">${ledTable(c, true)}</div></div>
   <form class="card stack-v" id="fPago"><h3>Registrar pago</h3><div class="g2">
@@ -421,7 +425,7 @@ $('tDetail').addEventListener('click', e => {
 document.addEventListener('submit', e => {
   const c = contratoDe(sel);
   if (e.target.id === 'fCon') { e.preventDefault(); $('tDetail').dataset.id = '';
-    run('dConMsg', () => sb.from('contratos').update({unidad:val('dUni'), renta:+$('dRen').value || 0, dia:+$('dDia').value || 1, inicio:($('dIni').value || curYM()) + '-01'}).eq('id', c.id), 'Contrato guardado.'); }
+    run('dConMsg', () => sb.from('contratos').update({unidad:val('dUni'), renta:+$('dRen').value || 0, dia:+$('dDia').value || 1, inicio:($('dIni').value || curYM()) + '-01', instr_pago:val('dPago')}).eq('id', c.id), 'Contrato guardado.'); }
   if (e.target.id === 'fPago') { e.preventDefault(); $('tDetail').dataset.id = '';
     run('pMsg', () => sb.from('pagos').insert({contrato:c.id, mes:$('pMes').value + '-01', monto:+$('pMon').value, fecha:$('pFec').value, metodo:$('pMet').value}), 'Pago registrado.'); }
 }, true);
@@ -429,7 +433,7 @@ $('fInv').addEventListener('submit', async e => {
   e.preventDefault();
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let code = '';
   for (const b of crypto.getRandomValues(new Uint8Array(8))) code += A[b % A.length];
-  const row = {nombre:val('iNom'), unidad:val('iUni'), renta:+$('iRen').value, dia:+$('iDia').value || 1, inicio:($('iIni').value || curYM()) + '-01', telefono:val('iTel'), codigo:code};
+  const row = {nombre:val('iNom'), unidad:val('iUni'), renta:+$('iRen').value, dia:+$('iDia').value || 1, inicio:($('iIni').value || curYM()) + '-01', telefono:val('iTel'), instr_pago:val('iPago'), codigo:code};
   const ok = await run('iMsg', () => sb.from('contratos').insert(row), 'Contrato creado.');
   if (!ok) return;
   $('fInv').reset();
@@ -437,7 +441,7 @@ $('fInv').addEventListener('submit', async e => {
   $('iTxt').textContent = inviteMsg(row);
   $('iCopy').onclick = () => copy(inviteMsg(row), 'iCMsg');
 });
-const CF = {cNom:'nombre', cTel:'tel', cEmer:'emer', cMail:'mail', cGra:'gracia', cFijo:'fijo', cDia:'diario', cMax:'maximo', cAviso:'aviso', cInstr:'instr'};
+const CF = {cNom:'nombre', cTel:'tel', cEmer:'emer', cMail:'mail', cHor:'horario', cGra:'gracia', cFijo:'fijo', cDia:'diario', cD2:'dias2', cF2:'fijo2', cMax:'maximo', cAviso:'aviso', cInstr:'instr'};
 function fillCfg() { cfgFilled = true; for (const [id, k] of Object.entries(CF)) $(id).value = S.cfg[k] ?? ''; }
 $('fCfg').addEventListener('submit', e => {
   e.preventDefault(); const c = {id:1};

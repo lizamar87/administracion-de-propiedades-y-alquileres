@@ -93,10 +93,14 @@
  <div class="grid">
   <form class="card stack-v" id="fReq">
    <h2>Solicitar servicio</h2>
-   <p class="small alert" style="padding:12px 14px;margin:0">¿Fuego, olor a gas o inundación grave? Sal de la propiedad y llama al <b>911</b>. Luego llama a emergencias de mantenimiento: <b id="emerTel">la oficina</b>.</p>
+   <div class="policy">
+    <p><b>Emergencias (24 horas):</b> fuego, explosión, olor a gas, chispas o peligro eléctrico, o una inundación que esté causando daños. Si hay peligro, sal de la propiedad y llama primero al <b>911</b>. Luego llama al <b id="emerTel">la oficina</b>.</p>
+    <p><b>Todo lo demás se atiende en horario de oficina:</b> <span id="horTxt">lunes a viernes, 9:00 a.m. a 5:00 p.m.</span> Por ejemplo: pérdida de llaves, inodoro tapado, enseres o aire acondicionado que no funcionan. Envía tu solicitud aquí cuando quieras y te contactaremos dentro de ese horario.</p>
+    <p class="small mut">Las llamadas fuera de horario por situaciones que no son emergencias se atenderán el próximo día laborable.</p>
+   </div>
    <div class="g2">
     <div><label for="qCat">Tipo de problema</label><select id="qCat"><option>Plomería</option><option>Eléctrico</option><option>Aire acondicionado</option><option>Electrodomésticos</option><option>Cerraduras / llaves</option><option>Filtraciones / techo</option><option>Plagas</option><option>Puertas / ventanas</option><option>Otro</option></select></div>
-    <div><label for="qUrg">Urgencia</label><select id="qUrg"><option value="Normal">Normal (puede esperar unos días)</option><option value="Urgente">Urgente (24–48 horas)</option><option value="Emergencia">Emergencia (daño activo)</option></select></div>
+    <div><label for="qUrg">Urgencia</label><select id="qUrg"><option value="Normal">Normal (en horario de oficina)</option><option value="Urgente">Urgente (próximo día laborable)</option><option value="Emergencia">Emergencia (fuego, gas, explosión, inundación)</option></select></div>
     <div><label for="qLug">¿Dónde en la propiedad?</label><input id="qLug" placeholder="Ej. baño principal"></div>
     <div><label for="qHor">Horario preferido para la visita</label><input id="qHor" placeholder="Ej. lunes a viernes después de las 3 pm"></div>
    </div>
@@ -229,6 +233,7 @@
     <div><label for="iIni">Primer mes a cobrar</label><input id="iIni" type="month" required></div>
     <div><label for="iTel">Teléfono (opcional)</label><input id="iTel" type="tel"></div>
    </div>
+   <div><label for="iPago">Cómo paga este inquilino (opcional)</label><textarea id="iPago" placeholder="Déjalo vacío si paga a Property Solutions. Si paga directo al dueño, escribe aquí cómo: ATH Móvil 787-…, depósito en Banco … a nombre de …"></textarea></div>
    <div class="row"><button class="acc">Crear cuenta y código</button></div><p class="msg" id="iMsg"></p>
    <div id="iOut"></div>
   </form>
@@ -254,12 +259,15 @@
    <div><label for="cTel">Teléfono de oficina</label><input id="cTel"></div>
    <div><label for="cEmer">Teléfono de emergencias de mantenimiento</label><input id="cEmer"></div>
    <div><label for="cMail">Correo de la oficina</label><input id="cMail"></div>
+   <div><label for="cHor">Horario de oficina (para situaciones que no son emergencia)</label><input id="cHor" placeholder="lunes a viernes, 9:00 a.m. a 5:00 p.m."></div>
   </div>
   <h3>Recargos por atraso</h3>
   <div class="g2">
    <div><label for="cGra">Días de gracia</label><input id="cGra" type="number" min="0"></div>
    <div><label for="cFijo">Recargo fijo</label><input id="cFijo" type="number" min="0" step="0.01"></div>
    <div><label for="cDia">Recargo diario después de la gracia</label><input id="cDia" type="number" min="0" step="0.01"></div>
+   <div><label for="cD2">Segundo recargo: a los cuántos días desde la fecha de pago (0 = no usar)</label><input id="cD2" type="number" min="0"></div>
+   <div><label for="cF2">Segundo recargo: cantidad total</label><input id="cF2" type="number" min="0" step="0.01"></div>
    <div><label for="cMax">Recargo máximo por mes (0 = sin límite)</label><input id="cMax" type="number" min="0" step="0.01"></div>
    <div><label for="cAviso">Mostrar recordatorio con cuántos días de antelación</label><input id="cAviso" type="number" min="0"></div>
   </div>

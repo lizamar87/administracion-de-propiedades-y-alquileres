@@ -80,3 +80,5 @@ h1.brand::after{display:none}
 .contact a+a{text-transform:none;letter-spacing:.06em;font-size:13px}
 @media(max-width:600px){.hright,.contact{align-items:flex-start}}
 .contact a.addr{text-transform:none;letter-spacing:.04em;font-size:13px;color:var(--mut)}
+.policy{border:1px solid var(--line);border-left:3px solid var(--gold);background:var(--soft);padding:14px 16px;font-size:14px}
+.policy p{margin:0}.policy p+p{margin-top:8px}

@@ -33,8 +33,12 @@ create table if not exists public.config (
   diario numeric(10,2) not null default 0,
   maximo numeric(10,2) not null default 0,
   aviso int not null default 5,
-  instr text default ''
+  instr text default '',
+  horario text default 'lunes a viernes, 9:00 a.m. a 5:00 p.m.'
 );
+alter table public.config add column if not exists dias2 int not null default 0;
+alter table public.config add column if not exists fijo2 numeric(10,2) not null default 0;
+alter table public.config add column if not exists horario text default 'lunes a viernes, 9:00 a.m. a 5:00 p.m.';
 insert into public.config (id) values (1) on conflict do nothing;
 
 -- ---------- Contratos (también sirven de invitación con código) ----------
@@ -292,3 +296,6 @@ revoke execute on function public.handle_new_user() from public, anon, authentic
 revoke execute on function public.proteger_campos() from public, anon, authenticated;
 revoke execute on function public.reclamar_codigo(text) from public, anon;
 grant execute on function public.reclamar_codigo(text) to authenticated;
+
+-- Instrucciones de pago por contrato (p. ej. inquilinos que pagan directo al dueño)
+alter table public.contratos add column if not exists instr_pago text default '';
