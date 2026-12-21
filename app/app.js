@@ -160,6 +160,8 @@ let appFilled = false;
 function renderTenant() {
   const p = S.prof || {}, me = uid(), c = S.contratos.find(x => x.inquilino === me);
   const card = payCard(c); $('payAlert').innerHTML = card; $('payAlert2').innerHTML = card;
+  if (S.cfg.tel) { $('hTel').textContent = S.cfg.tel; $('hTel').href = 'tel:+1' + S.cfg.tel.replace(/\D/g, '').slice(-10); }
+  if (S.cfg.mail) { $('hMail').textContent = S.cfg.mail.toLowerCase(); $('hMail').href = 'mailto:' + S.cfg.mail; }
   $('contactBox').innerHTML = `Oficina: ${esc(S.cfg.tel || '—')}${S.cfg.mail ? ' · ' + esc(S.cfg.mail) : ''}<br>Emergencias de mantenimiento: <b>${esc(S.cfg.emer || '—')}</b> · Fuego o peligro: <b>911</b>`;
   $('emerTel').textContent = S.cfg.emer || 'la oficina';
   const sols = S.sols.filter(s => s.usuario === me);
