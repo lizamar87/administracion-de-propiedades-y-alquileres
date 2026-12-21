@@ -79,3 +79,4 @@ h1.brand::after{display:none}
 .contact a:hover{color:var(--gold-d)}
 .contact a+a{text-transform:none;letter-spacing:.06em;font-size:13px}
 @media(max-width:600px){.hright,.contact{align-items:flex-start}}
+.contact a.addr{text-transform:none;letter-spacing:.04em;font-size:13px;color:var(--mut)}
