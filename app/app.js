@@ -211,9 +211,9 @@ function renderAdmin() {
   const open = S.sols.filter(s => !['Completada','Cancelada'].includes(s.estado));
   const cobrado = S.pagos.filter(p => p.mes.slice(0, 7) === ym).reduce((s, p) => s + (+p.monto || 0), 0);
   $('kpis').innerHTML = [['Clientes', cl.length], ['En atraso', money(late.reduce((s, x) => s + x.k.lateAmt, 0)), late.length], ['Cobrado en ' + MES[today().getMonth()], money(cobrado)], ['Solicitudes abiertas', open.length, open.some(s => s.urgencia === 'Emergencia')]]
-    .map(([l, v, a]) => `<div class="card kpi"><span class="small mut">${l}</span><b style="${a ? 'color:var(--acc)' : ''}">${v}</b></div>`).join('');
+    .map(([l, v, a]) => `<div class="card kpi"><span class="small mut">${l}</span><b style="${a ? 'color:var(--bad)' : ''}">${v}</b></div>`).join('');
   const who = c => c.inquilino ? goLink(c.inquilino) : esc(c.nombre) + ' <span class="small mut">(sin registrarse)</span>';
-  $('lateList').innerHTML = late.length ? late.map(x => `<div class="row between"><span>${who(x.c)}<br><span class="small mut">${esc(x.c.unidad)} · ${x.k.late.map(r => fmtM(r.m)).join(', ')}</span></span><b style="color:var(--acc)">${money(x.k.lateAmt)}</b></div>`).join('') : '<p class="mut">Nadie está atrasado.</p>';
+  $('lateList').innerHTML = late.length ? late.map(x => `<div class="row between"><span>${who(x.c)}<br><span class="small mut">${esc(x.c.unidad)} · ${x.k.late.map(r => fmtM(r.m)).join(', ')}</span></span><b style="color:var(--bad)">${money(x.k.lateAmt)}</b></div>`).join('') : '<p class="mut">Nadie está atrasado.</p>';
   $('openReqs').innerHTML = open.length ? open.slice(0, 8).map(s => `<div><b>${esc(s.categoria)}</b> <span class="pill ${s.urgencia === 'Emergencia' ? 'p-bad' : s.urgencia === 'Urgente' ? 'p-warn' : ''}">${esc(s.urgencia)}</span><div class="small">${goLink(s.usuario)} · ${fmtD(s.created_at)} · ${esc(s.estado)}</div></div>`).join('') : '<p class="mut">No hay solicitudes abiertas.</p>';
   const pend = [
     ...S.avisos.filter(a => a.estado === 'Por confirmar').map(a => `<div class="small">Aviso de pago de ${goLink(a.usuario)}: ${money(a.monto)}</div>`),

@@ -6,7 +6,7 @@
 <title>Property Solutions</title>
 <meta name="description" content="Property Solutions: portal para inquilinos. Solicitudes de servicio, pagos y documentos.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&family=Playfair+Display:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -33,13 +33,12 @@
    <div><label for="lPass">Contraseña</label><input id="lPass" type="password" autocomplete="current-password" required></div>
    <div class="row"><button class="acc">Entrar</button><button type="button" class="link" id="forgot">Olvidé mi contraseña</button></div>
    <p class="msg" id="lMsg"></p>
-   <svg class="house" viewBox="0 0 400 220" aria-hidden="true">
-    <polygon points="70,105 200,30 330,105" fill="#0b1f4b"/><polygon points="200,30 330,105 300,105 200,48" fill="#16306e"/>
-    <rect x="95" y="100" width="210" height="92" fill="#dfe5f2"/><rect x="230" y="100" width="75" height="92" fill="#c4cde3"/>
-    <rect x="182" y="130" width="38" height="62" rx="3" fill="#e0115f"/>
-    <rect x="115" y="122" width="44" height="34" rx="3" fill="#0b1f4b"/><rect x="245" y="122" width="44" height="34" rx="3" fill="#0b1f4b"/>
-    <ellipse cx="200" cy="194" rx="150" ry="6" fill="#0b1f4b" opacity=".18"/>
-    <circle cx="350" cy="150" r="28" fill="#7d8bb0" opacity=".5"/><rect x="347" y="160" width="6" height="32" fill="#7d8bb0"/>
+   <svg class="house" viewBox="0 0 400 180" aria-hidden="true" fill="none" stroke-linejoin="round">
+    <path d="M80 86 L200 24 L320 86" stroke="#151515" stroke-width="2"/>
+    <path d="M100 76 V160 H300 V76" stroke="#151515" stroke-width="2"/>
+    <path d="M184 160 V118 H216 V160" stroke="#b8975a" stroke-width="2"/>
+    <rect x="124" y="100" width="34" height="28" stroke="#151515" stroke-width="1.5"/><rect x="242" y="100" width="34" height="28" stroke="#151515" stroke-width="1.5"/>
+    <path d="M60 160 H340" stroke="#b8975a" stroke-width="1"/>
    </svg>
   </form>
   <form class="card stack-v" id="fReg">
