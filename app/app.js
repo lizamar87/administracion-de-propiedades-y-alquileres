@@ -1,0 +1,459 @@
+{
+/* ================= utilidades ================= */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = n => '$' + (+n || 0).toLocaleString('es-PR', {minimumFractionDigits:2, maximumFractionDigits:2});
+const pad = n => String(n).padStart(2, '0');
+const today = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+const dstr = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const pd = s => { const [a, b, c] = String(s).slice(0, 10).split('-').map(Number); return new Date(a, (b || 1) - 1, c || 1); };
+const fmtD = s => s ? pd(s).toLocaleDateString('es-PR', {day:'numeric', month:'short', year:'numeric'}) : '';
+const MES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const fmtM = m => { const [a, b] = m.split('-').map(Number); return MES[b - 1] + ' ' + a; };
+const curYM = () => { const d = today(); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
+const val = id => $(id).value.trim();
+const say = (id, t, bad) => { const e = $(id); if (!e) return; e.textContent = t; e.className = 'msg ' + (bad ? 'bad' : 'good'); };
+const errText = e => {
+  const m = (e && (e.message || e.error_description)) || '';
+  if (/Invalid login/i.test(m)) return 'Correo o contraseña incorrectos.';
+  if (/Email not confirmed/i.test(m)) return 'Primero confirma tu correo con el enlace que te enviamos.';
+  if (/already registered/i.test(m)) return 'Ese correo ya tiene cuenta. Inicia sesión o recupera tu contraseña.';
+  if (/Password should be/i.test(m)) return 'La contraseña debe tener al menos 8 caracteres.';
+  if (/rate limit/i.test(m)) return 'Demasiados intentos. Espera unos minutos y vuelve a intentar.';
+  if (/exceeded the maximum allowed size|Payload too large/i.test(m)) return 'El archivo es demasiado grande (máximo 20 MB).';
+  return m ? 'No se pudo completar: ' + m : 'No se pudo completar. Revisa tu conexión e intenta de nuevo.';
+};
+
+const REQS = [
+  {k:'id', t:'Identificación con foto', d:'Licencia de conducir o pasaporte vigente.', r:1},
+  {k:'ingresos', t:'Prueba de ingresos', d:'Últimos 3 talonarios de pago o planilla.', r:1},
+  {k:'empleo', t:'Carta de empleo', d:'Con puesto, salario y fecha de inicio.', r:1},
+  {k:'banco', t:'Estados bancarios', d:'Últimos 2 meses.', r:1},
+  {k:'referencias', t:'Carta de referencia del arrendador anterior', d:'Si alquilaste antes.', r:0},
+  {k:'firmada', t:'Solicitud de alquiler firmada', d:'Solo si la llenaste en papel.', r:0},
+  {k:'otro', t:'Otro documento', d:'Cualquier otro documento que te pidan.', r:0}];
+const STQ = ['Recibida','Programada','En progreso','Completada','Cancelada'];
+const STA = ['Recibida','En revisión','Falta información','Aprobada','Denegada'];
+const METODOS = ['ATH Móvil','Transferencia','Cheque','Giro','Efectivo','Otro'];
+
+/* ================= conexión ================= */
+const C = window.PORTAL_CONFIG || {};
+const configured = C.SUPABASE_URL && !/PEGA-AQUI/.test(C.SUPABASE_URL) && C.SUPABASE_ANON_KEY && !/PEGA-AQUI/.test(C.SUPABASE_ANON_KEY);
+const sb = configured && window.supabase ? window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY) : null;
+
+const S = {session:null, prof:null, cfg:{}, contratos:[], pagos:[], exen:[], avisos:[], sols:[], docs:[], apps:[], profiles:[], ready:false, recovery:false};
+let sel = null;
+const uid = () => S.session && S.session.user.id;
+const isAdmin = () => S.prof && S.prof.rol === 'admin';
+
+async function load() {
+  if (!sb || !S.session) { S.ready = true; render(); return; }
+  const q = t => sb.from(t).select('*');
+  const [p, cfg, con, pag, ex, av, so, doc, ap, prs] = await Promise.all([
+    sb.from('profiles').select('*').eq('id', uid()).maybeSingle(),
+    sb.from('config').select('*').eq('id', 1).maybeSingle(),
+    q('contratos').order('nombre'), q('pagos').order('fecha', {ascending:false}), q('exenciones'),
+    q('avisos_pago').order('created_at', {ascending:false}), q('solicitudes').order('created_at', {ascending:false}),
+    q('documentos').order('created_at', {ascending:false}), q('aplicaciones'),
+    q('profiles').order('nombre')]);
+  const firstErr = [p, cfg, con, pag, ex, av, so, doc, ap, prs].find(r => r.error);
+  if (firstErr) $('foot').textContent = errText(firstErr.error);
+  S.prof = p.data; S.cfg = cfg.data || {}; S.contratos = con.data || []; S.pagos = pag.data || []; S.exen = ex.data || [];
+  S.avisos = av.data || []; S.sols = so.data || []; S.docs = doc.data || []; S.apps = ap.data || []; S.profiles = prs.data || [];
+  S.ready = true;
+  render();
+}
+
+/* ================= estado de cuenta y recargos ================= */
+function months(from, to) {
+  const out = []; let [y, m] = from.split('-').map(Number); const [ty, tm] = to.split('-').map(Number);
+  while ((y < ty || (y === ty && m <= tm)) && out.length < 240) { out.push(y + '-' + pad(m)); if (++m > 12) { m = 1; y++; } }
+  return out;
+}
+function calc(c) {
+  if (!c || !(+c.renta) || !c.inicio) return null;
+  const cfg = S.cfg, t = today(), g = +cfg.gracia || 0, fijo = +cfg.fijo || 0, dia = +cfg.diario || 0, max = +cfg.maximo || 0;
+  const renta = +c.renta, dp = Math.min(28, Math.max(1, +c.dia || 1));
+  const pays = S.pagos.filter(p => p.contrato === c.id);
+  const exen = new Set(S.exen.filter(e => e.contrato === c.id).map(e => e.mes.slice(0, 7)));
+  const rows = months(c.inicio.slice(0, 7), curYM()).map(m => {
+    const [y, mo] = m.split('-').map(Number), due = new Date(y, mo - 1, dp), lim = new Date(y, mo - 1, dp + g);
+    const ps = pays.filter(p => p.mes.slice(0, 7) === m).sort((a, b) => a.fecha < b.fecha ? -1 : 1);
+    let cum = 0, full = null;
+    for (const p of ps) { cum += +p.monto || 0; if (!full && cum >= renta) full = pd(p.fecha); }
+    const end = full || t, late = end > lim, days = Math.max(0, Math.round((end - due) / 864e5));
+    let fee = 0;
+    if (late && !exen.has(m)) { fee = fijo + dia * Math.max(0, days - g); if (max > 0) fee = Math.min(fee, max); }
+    const bal = Math.round((renta + fee - cum) * 100) / 100;
+    const st = bal <= 0 ? 'Pagado' : t < due ? 'Por vencer' : t <= lim ? 'En periodo de gracia' : 'Atrasado';
+    return {m, due, lim, renta, paid:cum, fee, bal, st, exento:exen.has(m)};
+  });
+  const owe = rows.filter(r => r.bal > 0), late = owe.filter(r => r.st === 'Atrasado');
+  return {rows, bal:owe.reduce((s, r) => s + r.bal, 0), late, lateAmt:late.reduce((s, r) => s + r.bal, 0),
+          fees:late.reduce((s, r) => s + r.fee, 0), next:owe.find(r => r.st !== 'Atrasado') || null};
+}
+function feeText() {
+  const f = +S.cfg.fijo || 0, d = +S.cfg.diario || 0, m = +S.cfg.maximo || 0, s = [];
+  if (f) s.push(money(f)); if (d) s.push(money(d) + ' por cada día adicional');
+  let t = s.join(' más ') || '$0'; if (m) t += ` (máximo ${money(m)} al mes)`; return t;
+}
+const longDate = d => d.toLocaleDateString('es-PR', {day:'numeric', month:'long'});
+function payCard(c, name) {
+  const k = calc(c);
+  if (!k) return `<div class="card"><h3>Pagos</h3><p class="mut">${c ? 'El contrato aún no tiene renta configurada.' : 'Tu cuenta aún no está vinculada a un contrato. Si te dieron un código de invitación, escríbelo en “Mi cuenta”.'}</p></div>`;
+  const t = today();
+  if (k.late.length) {
+    const days = Math.max(...k.late.map(r => Math.round((t - r.due) / 864e5)));
+    return `<div class="alert"><div class="small">Pago atrasado${name ? ' · ' + esc(name) : ''}</div><div class="big">${money(k.bal)}</div>
+      <p style="margin:.6em 0 0">${k.late.length === 1 ? 'Un mes' : k.late.length + ' meses'} en atraso (${k.late.map(r => fmtM(r.m)).join(', ')}), con ${days} días de retraso. Recargo aplicado: <b>${money(k.fees)}</b>. Paga lo antes posible para evitar recargos adicionales.</p>
+      ${name ? '' : '<p style="margin:.8em 0 0"><a class="btn" href="#pagos">Ver detalle y cómo pagar</a></p>'}</div>`;
+  }
+  if (k.next) {
+    const d = Math.round((k.next.due - t) / 864e5), warn = d <= (+S.cfg.aviso || 5);
+    const txt = d > 0 ? `vence en ${d} día${d === 1 ? '' : 's'}, el ${longDate(k.next.due)}` : d === 0 ? 'vence hoy' : `venció; estás en el periodo de gracia hasta el ${longDate(k.next.lim)}`;
+    return `<div class="card" style="${warn ? 'border:2px solid var(--warn)' : ''}"><div class="small mut">${warn ? 'Recordatorio de pago' : 'Próximo pago'}</div><div class="big">${money(k.next.bal)}</div>
+      <p style="margin:.6em 0 0">La renta de ${fmtM(k.next.m)} ${txt}.${(+S.cfg.fijo || +S.cfg.diario) ? ` Después de ${+S.cfg.gracia || 0} días de gracia se aplica un recargo de ${feeText()}.` : ''}</p></div>`;
+  }
+  return `<div class="alert ok"><div class="small">Estado de cuenta</div><div class="big">Al día</div><p style="margin:.6em 0 0">No hay balance pendiente. ¡Gracias por pagar a tiempo!</p></div>`;
+}
+function ledTable(c, admin) {
+  const k = calc(c); if (!k) return '<p class="mut">Sin contrato configurado.</p>';
+  const cls = st => st === 'Pagado' ? 'p-ok' : st === 'Atrasado' ? 'p-bad' : st === 'En periodo de gracia' ? 'p-warn' : '';
+  return `<table class="stack"><thead><tr><th>Mes</th><th>Vence</th><th>Renta</th><th>Pagado</th><th>Recargo</th><th>Balance</th><th>Estado</th>${admin ? '<th></th>' : ''}</tr></thead><tbody>${
+    k.rows.slice().reverse().map(r => `<tr><td>${fmtM(r.m)}</td><td>${r.due.toLocaleDateString('es-PR', {day:'numeric', month:'short'})}</td><td class="n">${money(r.renta)}</td><td class="n">${money(r.paid)}</td><td class="n">${r.fee ? money(r.fee) : r.exento ? 'Exento' : '—'}</td><td class="n"><b>${money(Math.max(0, r.bal))}</b></td><td><span class="pill ${cls(r.st)}">${r.st}</span></td>${
+      admin ? `<td>${(r.fee || r.exento) ? `<button type="button" class="ghost small" data-exento="${r.m}">${r.exento ? 'Quitar exención' : 'Eximir recargo'}</button>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table>`;
+}
+
+/* ================= navegación ================= */
+const TT = [['inicio','Inicio'],['servicio','Solicitar servicio'],['pagos','Pagos'],['documentos','Documentos']];
+const TA = [['panel','Panel'],['clientes','Clientes'],['cuentas','Crear cuenta'],['solicitudes','Solicitudes'],['ajustes','Ajustes']];
+function tabs() {
+  if (S.recovery) return [['clave','Nueva contraseña']];
+  if (!S.session) return [['acceso','Iniciar sesión']];
+  if (!S.ready) return [['inicio','Inicio']];
+  return isAdmin() ? TA : TT;
+}
+function route() {
+  const ts = tabs(), h = location.hash.slice(1), cur = ts.some(t => t[0] === h) ? h : ts[0][0];
+  $('nav').innerHTML = ts.map(([k, t]) => `<a href="#${k}"${k === cur ? ' aria-current="page"' : ''}>${t}</a>`).join('');
+  document.querySelectorAll('.view').forEach(v => v.hidden = v.id !== 'v-' + cur);
+  $('logout').hidden = !S.session; $('refresh').hidden = !S.session || S.recovery;
+}
+addEventListener('hashchange', route);
+
+/* ================= render ================= */
+function render() {
+  $('setupMsg').hidden = !!sb;
+  $('propName').textContent = S.cfg.nombre || 'Property Solutions';
+  document.title = S.cfg.nombre || 'Property Solutions';
+  const p = S.prof;
+  $('who').textContent = !S.session ? 'Inicia sesión o crea tu cuenta' : isAdmin() ? 'Administración · ' + (p.nombre || p.email) : p ? `${p.nombre}${p.unidad ? ' · ' + p.unidad : ''}` : 'Cargando…';
+  if (S.session && S.ready) { if (isAdmin()) renderAdmin(); else renderTenant(); }
+  route();
+}
+
+const fileBtn = (path, label) => `<button type="button" class="link small" data-file="${esc(path)}">${esc(label)}</button>`;
+const fotos = f => (f && f.length) ? `<div class="row small" style="margin-top:4px">${f.map((x, i) => fileBtn(x.path, 'Foto ' + (i + 1))).join('')}</div>` : '';
+
+/* ---------- inquilino ---------- */
+let appFilled = false;
+function renderTenant() {
+  const p = S.prof || {}, me = uid(), c = S.contratos.find(x => x.inquilino === me);
+  const card = payCard(c); $('payAlert').innerHTML = card; $('payAlert2').innerHTML = card;
+  $('contactBox').innerHTML = `Oficina: ${esc(S.cfg.tel || '—')}${S.cfg.mail ? ' · ' + esc(S.cfg.mail) : ''}<br>Emergencias de mantenimiento: <b>${esc(S.cfg.emer || '—')}</b> · Fuego o peligro: <b>911</b>`;
+  $('emerTel').textContent = S.cfg.emer || 'la oficina';
+  const sols = S.sols.filter(s => s.usuario === me);
+  const rq = s => `<div><div class="row between"><b>${esc(s.categoria)}</b><span class="pill ${s.estado === 'Completada' ? 'p-ok' : s.urgencia === 'Emergencia' ? 'p-bad' : ''}">${esc(s.estado)}</span></div>
+    <div class="small mut">${fmtD(s.created_at)} · ${esc(s.urgencia)}${s.lugar ? ' · ' + esc(s.lugar) : ''}</div><div class="small">${esc(s.descripcion)}</div>
+    ${s.visita ? `<div class="small"><b>Visita:</b> ${fmtD(s.visita)}</div>` : ''}${s.nota_admin ? `<div class="small"><b>Administración:</b> ${esc(s.nota_admin)}</div>` : ''}${fotos(s.fotos)}</div>`;
+  const open = sols.filter(s => !['Completada','Cancelada'].includes(s.estado));
+  $('homeReqs').innerHTML = open.length ? open.map(rq).join('') : '<p class="mut">No tienes solicitudes abiertas.</p>';
+  $('reqList').innerHTML = sols.length ? sols.map(rq).join('') : '<p class="mut">Aún no has enviado solicitudes.</p>';
+  const docs = S.docs.filter(d => d.usuario === me);
+  $('reqDocs').innerHTML = REQS.map(R => `<div class="req"><div><b>${R.t}</b>${R.r ? '' : ' <span class="small mut">(opcional)</span>'}<div class="small mut">${R.d}</div>
+    ${docs.filter(d => d.requisito === R.k).map(d => `<div class="small row" style="margin-top:4px">${fileBtn(d.path, d.nombre)}<span class="pill ${d.estado === 'Aprobado' ? 'p-ok' : d.estado === 'Rechazado' ? 'p-bad' : ''}">${esc(d.estado)}</span>${d.nota ? `<span class="mut">${esc(d.nota)}</span>` : ''}${d.estado !== 'Aprobado' ? `<button type="button" class="ghost small" data-deldoc="${d.id}">Quitar</button>` : ''}</div>`).join('')}
+    <div class="msg small" id="up-${R.k}"></div></div>
+    <label class="btn ghost" style="cursor:pointer;margin:0">Subir<input type="file" data-up="${R.k}" accept="image/*,application/pdf" hidden></label></div>`).join('');
+  const need = REQS.filter(R => R.r), have = need.filter(R => docs.some(d => d.requisito === R.k)).length, ok = need.filter(R => docs.some(d => d.requisito === R.k && d.estado === 'Aprobado')).length;
+  const app = S.apps.find(a => a.usuario === me);
+  $('homeDocs').innerHTML = `<div class="kpi"><b>${have} de ${need.length}</b><span class="small mut">documentos requeridos subidos · ${ok} aprobados</span></div><p class="small">Solicitud de alquiler: <b>${app ? esc(app.estado) : 'Sin llenar'}</b></p><a class="btn ghost" href="#documentos">Ir a documentos</a>`;
+  $('appStatus').innerHTML = app && app.enviada ? `<p class="small"><span class="pill">${esc(app.estado)}</span> Enviada el ${fmtD(app.enviada)}.${app.nota ? ' ' + esc(app.nota) : ''}</p>` : '<p class="small mut">Puedes guardar un borrador y enviarla cuando esté completa.</p>';
+  $('homeProfile').innerHTML = `<p style="margin:0"><b>${esc(p.nombre)}</b><br><span class="small">${p.tipo === 'solicitante' ? 'Solicitante' : 'Inquilino'}${(c && c.unidad) || p.unidad ? ' · ' + esc((c && c.unidad) || p.unidad) : ''}<br>${esc(p.telefono)} · ${esc(p.email)}</span></p>${c && +c.renta ? `<p class="small">Renta: <b>${money(c.renta)}</b> · vence el día ${+c.dia} de cada mes</p>` : ''}`;
+  $('fCodigo').hidden = !!c;
+  $('ledTable').innerHTML = ledTable(c);
+  $('feeRule').textContent = `Recargo por atraso: ${feeText()}, después de ${+S.cfg.gracia || 0} días de gracia.`;
+  $('payInstr').textContent = S.cfg.instr || 'La administración publicará aquí las formas de pago.';
+  const avs = S.avisos.filter(a => a.usuario === me);
+  $('avisoList').innerHTML = avs.map(a => `<div class="row between"><span>${money(a.monto)} · ${fmtD(a.fecha)} · ${esc(a.metodo)}</span><span class="pill ${a.estado === 'Confirmado' ? 'p-ok' : a.estado === 'No recibido' ? 'p-bad' : ''}">${esc(a.estado)}</span></div>`).join('');
+  if (!appFilled) fillApp(app ? app.datos : null);
+}
+
+const AF = {sNom:'nombre',sNac:'nac',sTel:'tel',sEmail:'email',sUni:'unidad',sMud:'mudanza',sDir:'dir',sTiem:'tiempo',sArr:'arr',sArrTel:'arrTel',sMot:'motivo',sPat:'patrono',sPue:'puesto',sIng:'ingreso',sAnt:'antig',sOcu:'ocup',sMas:'mascotas',sVeh:'vehic',sDes:'desahucio',sRef1:'ref1',sRef2:'ref2',sEme:'emer',sFir:'firma',sFec:'fechaF'};
+function fillApp(a) {
+  appFilled = true; a = a || {}; const p = S.prof || {};
+  const dflt = {sNom:p.nombre, sTel:p.telefono, sEmail:p.email, sUni:p.unidad, sFec:dstr(today())};
+  for (const [id, k] of Object.entries(AF)) $(id).value = a[k] ?? dflt[id] ?? '';
+  $('sAut').checked = !!a.aut; $('sVer').checked = !!a.ver;
+}
+function readApp() { const a = {}; for (const [id, k] of Object.entries(AF)) a[k] = val(id); a.aut = $('sAut').checked; a.ver = $('sVer').checked; return a; }
+
+/* ---------- administración ---------- */
+const clientes = () => S.profiles.filter(p => p.rol !== 'admin');
+const contratoDe = pid => S.contratos.find(c => c.inquilino === pid);
+const nombreDe = pid => (S.profiles.find(p => p.id === pid) || {}).nombre || 'Cliente';
+const goLink = pid => `<button type="button" class="link" data-sel="${pid}">${esc(nombreDe(pid))}</button>`;
+let cfgFilled = false;
+
+function renderAdmin() {
+  const ym = curYM(), cl = clientes();
+  const conC = S.contratos.filter(c => c.activo !== false).map(c => ({c, k:calc(c)}));
+  const late = conC.filter(x => x.k && x.k.late.length);
+  const open = S.sols.filter(s => !['Completada','Cancelada'].includes(s.estado));
+  const cobrado = S.pagos.filter(p => p.mes.slice(0, 7) === ym).reduce((s, p) => s + (+p.monto || 0), 0);
+  $('kpis').innerHTML = [['Clientes', cl.length], ['En atraso', money(late.reduce((s, x) => s + x.k.lateAmt, 0)), late.length], ['Cobrado en ' + MES[today().getMonth()], money(cobrado)], ['Solicitudes abiertas', open.length, open.some(s => s.urgencia === 'Emergencia')]]
+    .map(([l, v, a]) => `<div class="card kpi"><span class="small mut">${l}</span><b style="${a ? 'color:var(--acc)' : ''}">${v}</b></div>`).join('');
+  const who = c => c.inquilino ? goLink(c.inquilino) : esc(c.nombre) + ' <span class="small mut">(sin registrarse)</span>';
+  $('lateList').innerHTML = late.length ? late.map(x => `<div class="row between"><span>${who(x.c)}<br><span class="small mut">${esc(x.c.unidad)} · ${x.k.late.map(r => fmtM(r.m)).join(', ')}</span></span><b style="color:var(--acc)">${money(x.k.lateAmt)}</b></div>`).join('') : '<p class="mut">Nadie está atrasado.</p>';
+  $('openReqs').innerHTML = open.length ? open.slice(0, 8).map(s => `<div><b>${esc(s.categoria)}</b> <span class="pill ${s.urgencia === 'Emergencia' ? 'p-bad' : s.urgencia === 'Urgente' ? 'p-warn' : ''}">${esc(s.urgencia)}</span><div class="small">${goLink(s.usuario)} · ${fmtD(s.created_at)} · ${esc(s.estado)}</div></div>`).join('') : '<p class="mut">No hay solicitudes abiertas.</p>';
+  const pend = [
+    ...S.avisos.filter(a => a.estado === 'Por confirmar').map(a => `<div class="small">Aviso de pago de ${goLink(a.usuario)}: ${money(a.monto)}</div>`),
+    ...S.apps.filter(a => a.estado === 'Recibida').map(a => `<div class="small">Solicitud de alquiler de ${goLink(a.usuario)}</div>`),
+    ...S.docs.filter(d => d.estado === 'En revisión').map(d => `<div class="small">Documento de ${goLink(d.usuario)}: ${esc(d.nombre)}</div>`)];
+  $('pendList').innerHTML = pend.length ? pend.join('') : '<p class="mut">Todo revisado.</p>';
+
+  const s = $('tSearch').value.toLowerCase();
+  $('tList').innerHTML = cl.filter(p => !s || (p.nombre + ' ' + p.unidad + ' ' + ((contratoDe(p.id) || {}).unidad || '')).toLowerCase().includes(s)).map(p => {
+    const c = contratoDe(p.id), k = calc(c);
+    return `<button type="button" class="tenant" data-sel="${p.id}" aria-pressed="${p.id === sel}"><span><b>${esc(p.nombre || p.email)}</b><br><span class="small mut">${p.tipo === 'solicitante' ? 'Solicitante' : 'Inquilino'}${(c && c.unidad) || p.unidad ? ' · ' + esc((c && c.unidad) || p.unidad) : ''}</span></span>${k ? k.late.length ? `<span class="pill p-bad">${money(k.lateAmt)}</span>` : '<span class="pill p-ok">Al día</span>' : '<span class="pill">Sin contrato</span>'}</button>`;
+  }).join('') || '<p class="mut">Aún no hay clientes registrados.</p>';
+  renderDetail();
+
+  $('invList').innerHTML = S.contratos.length ? S.contratos.map(c => `<div class="row between"><span><b>${esc(c.nombre)}</b> · ${esc(c.unidad)}<br><span class="small mut">${money(c.renta)} el día ${+c.dia} · desde ${fmtM(c.inicio.slice(0, 7))}${c.codigo ? ' · código ' + esc(c.codigo) : ''}</span></span>${c.inquilino ? `<span class="row"><span class="pill p-ok">Vinculado</span>${goLink(c.inquilino)}</span>` : `<span class="row"><button type="button" class="ghost small" data-copyinv="${c.id}">Copiar mensaje</button><button type="button" class="ghost small" data-delcon="${c.id}">Borrar</button></span>`}</div>`).join('') : '<p class="mut">No has creado contratos.</p>';
+
+  const f = $('rqFilt').value;
+  const list = S.sols.filter(x => f === 'todas' || (f === 'abiertas' ? !['Completada','Cancelada'].includes(x.estado) : x.estado === f));
+  if (!$('allReqs').contains(document.activeElement)) $('allReqs').innerHTML = list.length ? list.map(reqAdmin).join('') : '<p class="mut">Nada que mostrar.</p>';
+  if (!cfgFilled) fillCfg();
+}
+function reqAdmin(s) {
+  const p = S.profiles.find(x => x.id === s.usuario) || {}, c = contratoDe(s.usuario);
+  return `<div><div class="row between"><span><b>${esc(s.categoria)}</b> <span class="pill ${s.urgencia === 'Emergencia' ? 'p-bad' : s.urgencia === 'Urgente' ? 'p-warn' : ''}">${esc(s.urgencia)}</span></span><span class="small mut">${fmtD(s.created_at)}</span></div>
+  <div class="small">${goLink(s.usuario)}${(c && c.unidad) || p.unidad ? ' · ' + esc((c && c.unidad) || p.unidad) : ''} · ${esc(p.telefono || '')}${s.lugar ? ' · ' + esc(s.lugar) : ''}</div>
+  <div>${esc(s.descripcion)}</div><div class="small mut">Horario: ${esc(s.horario || '—')} · Entrada sin presencia: ${s.permiso ? 'Sí' : 'No'}</div>${fotos(s.fotos)}
+  <div class="g2" style="margin-top:8px"><div><label>Estado</label><select data-rs="${s.id}">${STQ.map(x => `<option${x === s.estado ? ' selected' : ''}>${x}</option>`).join('')}</select></div>
+  <div><label>Fecha de visita</label><input type="date" data-rv="${s.id}" value="${esc(s.visita || '')}"></div><div><label>Nota al cliente</label><input data-rn="${s.id}" value="${esc(s.nota_admin || '')}"></div></div>
+  <div class="row" style="margin-top:8px"><button type="button" data-rsave="${s.id}">Guardar</button><span class="msg small" id="rm-${s.id}"></span></div></div>`;
+}
+function reminder(p, c) {
+  const k = calc(c); if (!k) return 'Este cliente aún no tiene contrato con renta.';
+  const n = (p.nombre || '').split(' ')[0], firma = S.cfg.nombre || 'la administración';
+  if (k.late.length) return `Hola ${n}, le recordamos que su cuenta de ${c.unidad || 'la propiedad'} tiene un balance atrasado de ${money(k.bal)} (${k.late.map(r => fmtM(r.m)).join(', ')}), que incluye ${money(k.fees)} de recargo por atraso. Puede ver el detalle y las formas de pago en el portal. Gracias, ${firma}.`;
+  if (k.next) return `Hola ${n}, le recordamos que la renta de ${fmtM(k.next.m)} (${money(k.next.bal)}) vence el ${longDate(k.next.due)}. Después de ${+S.cfg.gracia || 0} días de gracia se aplica un recargo de ${feeText()}. Gracias, ${firma}.`;
+  return `Hola ${n}, su cuenta está al día. ¡Gracias! ${firma}`;
+}
+function renderDetail() {
+  const box = $('tDetail'), p = S.profiles.find(x => x.id === sel);
+  if (!p) return;
+  if (box.contains(document.activeElement) && box.dataset.id === sel) return; // no borrar lo que estás escribiendo
+  box.dataset.id = sel;
+  const c = contratoDe(sel), k = calc(c), libres = S.contratos.filter(x => !x.inquilino);
+  const sols = S.sols.filter(s => s.usuario === sel), docs = S.docs.filter(d => d.usuario === sel), avs = S.avisos.filter(a => a.usuario === sel), app = S.apps.find(a => a.usuario === sel);
+  const owe = k && k.rows.find(r => r.bal > 0);
+  const F = [['Nombre','nombre'],['Nacimiento','nac'],['Teléfono','tel'],['Correo','email'],['Unidad','unidad'],['Mudanza','mudanza'],['Dirección actual','dir'],['Tiempo allí','tiempo'],['Arrendador','arr'],['Tel. arrendador','arrTel'],['Motivo','motivo'],['Patrono','patrono'],['Puesto','puesto'],['Ingreso mensual','ingreso'],['Tiempo empleo','antig'],['Ocupantes','ocup'],['Mascotas','mascotas'],['Vehículos','vehic'],['Desahucio previo','desahucio'],['Referencia 1','ref1'],['Referencia 2','ref2'],['Emergencia','emer'],['Autoriza verificación','aut'],['Firma','firma'],['Fecha firma','fechaF']];
+  const ad = app ? app.datos || {} : {};
+  box.innerHTML = `
+  <div class="card"><h2>${esc(p.nombre || p.email)}</h2><p class="small" style="margin:0">${p.tipo === 'solicitante' ? 'Solicitante' : 'Inquilino'} · ${esc(p.telefono)} · ${esc(p.email)} · registrado el ${fmtD(p.created_at)}</p></div>
+  ${c ? `${payCard(c, p.nombre)}
+  <form class="card stack-v" id="fCon"><h3>Contrato</h3><div class="g2">
+    <div><label for="dUni">Unidad</label><input id="dUni" value="${esc(c.unidad)}"></div>
+    <div><label for="dRen">Renta mensual</label><input id="dRen" type="number" min="0" step="0.01" value="${esc(c.renta)}"></div>
+    <div><label for="dDia">Día de pago</label><input id="dDia" type="number" min="1" max="28" value="${esc(c.dia)}"></div>
+    <div><label for="dIni">Primer mes a cobrar</label><input id="dIni" type="month" value="${esc(c.inicio.slice(0, 7))}"></div></div>
+    <div class="row"><button>Guardar contrato</button><button type="button" class="ghost" id="dUnlink">Desvincular</button></div><p class="msg" id="dConMsg"></p></form>
+  <div class="card"><h3>Estado de cuenta</h3><div class="scroll">${ledTable(c, true)}</div></div>
+  <form class="card stack-v" id="fPago"><h3>Registrar pago</h3><div class="g2">
+    <div><label for="pMes">Aplicar al mes</label><select id="pMes">${(k ? k.rows.map(r => r.m).reverse() : [curYM()]).map(m => `<option value="${m}"${owe && owe.m === m ? ' selected' : ''}>${fmtM(m)}</option>`).join('')}</select></div>
+    <div><label for="pMon">Monto</label><input id="pMon" type="number" min="0" step="0.01" required value="${owe ? owe.bal.toFixed(2) : ''}"></div>
+    <div><label for="pFec">Fecha</label><input id="pFec" type="date" value="${dstr(today())}" required></div>
+    <div><label for="pMet">Método</label><select id="pMet">${METODOS.map(m => `<option>${m}</option>`).join('')}</select></div></div>
+    <div class="row"><button>Registrar pago</button></div><p class="msg" id="pMsg"></p>
+    <div class="list small">${S.pagos.filter(x => x.contrato === c.id).map(x => `<div class="row between"><span>${fmtD(x.fecha)} · ${money(x.monto)} · ${esc(x.metodo)} · aplicado a ${fmtM(x.mes.slice(0, 7))}</span><button type="button" class="ghost small" data-delpago="${x.id}">Borrar</button></div>`).join('') || '<p class="mut">Sin pagos registrados.</p>'}</div></form>
+  <div class="card stack-v"><h3>Mensaje de recordatorio</h3><p class="small" id="dRem" style="margin:0">${esc(reminder(p, c))}</p><div class="row"><button type="button" id="dCopy">Copiar mensaje</button><span class="msg" id="dCopyMsg"></span></div><p class="small mut" style="margin:0">Pégalo en WhatsApp, SMS o correo. El cliente también ve el aviso al entrar al portal.</p></div>`
+  : `<div class="card stack-v"><h3>Contrato</h3><p class="mut" style="margin:0">Este cliente no tiene contrato vinculado.</p>
+    ${libres.length ? `<div class="row"><select id="dLinkSel" style="flex:1 1 220px" aria-label="Contrato">${libres.map(x => `<option value="${x.id}">${esc(x.nombre)} · ${esc(x.unidad)} · ${money(x.renta)}</option>`).join('')}</select><button type="button" id="dLink">Vincular</button></div>` : ''}
+    <a class="btn ghost" href="#cuentas">Crear un contrato nuevo</a></div>`}
+  <div class="card"><h3>Avisos de pago del cliente</h3><div class="list small">${avs.map(a => `<div class="row between"><span>${money(a.monto)} · ${fmtD(a.fecha)} · ${esc(a.metodo)}${a.referencia ? ' · conf. ' + esc(a.referencia) : ''}${a.recibo ? ' · ' + fileBtn(a.recibo, 'recibo') : ''}</span>${a.estado !== 'Por confirmar' ? `<span class="pill ${a.estado === 'Confirmado' ? 'p-ok' : 'p-bad'}">${esc(a.estado)}</span>` : `<span class="row">${c ? `<button type="button" class="small" data-avok="${a.id}">Confirmar y aplicar</button>` : ''}<button type="button" class="ghost small" data-avno="${a.id}">No recibido</button></span>`}</div>`).join('') || '<p class="mut">Sin avisos.</p>'}</div></div>
+  <div class="card"><h3>Solicitudes de servicio</h3><div class="list">${sols.map(reqAdmin).join('') || '<p class="mut">Sin solicitudes.</p>'}</div></div>
+  <div class="card"><h3>Documentos</h3><div class="list">${docs.map(d => { const R = REQS.find(x => x.k === d.requisito) || {t:d.requisito}; return `<div><div class="row between"><span><b>${esc(R.t)}</b><br>${fileBtn(d.path, d.nombre)} <span class="small mut">${fmtD(d.created_at)}</span></span><span class="pill ${d.estado === 'Aprobado' ? 'p-ok' : d.estado === 'Rechazado' ? 'p-bad' : ''}">${esc(d.estado)}</span></div><div class="row" style="margin-top:6px"><input data-dn="${d.id}" placeholder="Nota (opcional)" value="${esc(d.nota || '')}" style="flex:1 1 200px" aria-label="Nota"><button type="button" class="small" data-dok="${d.id}">Aprobar</button><button type="button" class="ghost small" data-dno="${d.id}">Rechazar</button></div></div>`; }).join('') || '<p class="mut">No ha subido documentos.</p>'}</div></div>
+  <div class="card stack-v"><h3>Solicitud de alquiler</h3>${app && ad.nombre ? `<p class="small" style="margin:0">${app.enviada ? 'Enviada el ' + fmtD(app.enviada) : 'Borrador (aún no enviada)'}</p>
+    <div class="scroll"><table><tbody>${F.map(([l, key]) => `<tr><th>${l}</th><td>${esc(key === 'aut' ? (ad[key] ? 'Sí' : 'No') : key === 'ingreso' && ad[key] ? money(ad[key]) : ad[key] || '—')}</td></tr>`).join('')}</tbody></table></div>
+    <div class="g2"><div><label for="dAst">Decisión</label><select id="dAst">${STA.map(x => `<option${x === app.estado ? ' selected' : ''}>${x}</option>`).join('')}</select></div><div><label for="dAno">Nota al solicitante</label><input id="dAno" value="${esc(app.nota || '')}"></div></div>
+    <div class="row"><button type="button" id="dAsave">Guardar decisión</button></div><p class="msg" id="dAmsg"></p>` : '<p class="mut" style="margin:0">No ha llenado la solicitud.</p>'}</div>`;
+}
+
+/* ================= archivos ================= */
+async function upload(file) {
+  if (file.size > 20 * 1024 * 1024) throw new Error('El archivo pesa más de 20 MB.');
+  const safe = file.name.normalize('NFD').replace(/[^\w.\-]+/g, '_').slice(-80);
+  const path = `${uid()}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${safe}`;
+  const {error} = await sb.storage.from('documentos').upload(path, file, {contentType: file.type || undefined});
+  if (error) throw error;
+  return {path, nombre:file.name, tipo:file.type, tamano:file.size};
+}
+async function openFile(path) {
+  const w = window.open('', '_blank');
+  const {data, error} = await sb.storage.from('documentos').createSignedUrl(path, 600);
+  if (error || !data) { if (w) w.close(); $('foot').textContent = errText(error); return; }
+  if (w) w.location = data.signedUrl; else location.href = data.signedUrl;
+}
+
+/* ================= acciones ================= */
+const run = async (msgId, fn, okText) => {
+  try { const r = await fn(); if (r && r.error) throw r.error; if (okText) say(msgId, okText); await load(); return true; }
+  catch (e) { say(msgId, errText(e), 1); if (!$(msgId)) $('foot').textContent = errText(e); return false; }
+};
+
+// Acceso
+$('fLogin').addEventListener('submit', async e => {
+  e.preventDefault(); if (!sb) return;
+  say('lMsg', 'Entrando…');
+  const {error} = await sb.auth.signInWithPassword({email:val('lEmail'), password:$('lPass').value});
+  if (error) say('lMsg', errText(error), 1); else { say('lMsg', ''); location.hash = ''; }
+});
+$('forgot').addEventListener('click', async () => {
+  if (!sb) return; const email = val('lEmail');
+  if (!email) { say('lMsg', 'Escribe tu correo arriba y vuelve a pulsar “Olvidé mi contraseña”.', 1); return; }
+  const {error} = await sb.auth.resetPasswordForEmail(email, {redirectTo: location.origin + location.pathname});
+  say('lMsg', error ? errText(error) : 'Te enviamos un correo con el enlace para crear una nueva contraseña.', !!error);
+});
+$('fReg').addEventListener('submit', async e => {
+  e.preventDefault(); if (!sb) return;
+  say('rMsg', 'Creando cuenta…');
+  const {data, error} = await sb.auth.signUp({email:val('rEmail'), password:$('rPass').value, options:{
+    emailRedirectTo: location.origin + location.pathname,
+    data:{nombre:val('rNom'), telefono:val('rTel'), tipo:$('rTipo').value, unidad:val('rUni'), codigo:val('rCod').toUpperCase()}}});
+  if (error) { say('rMsg', errText(error), 1); return; }
+  $('fReg').reset();
+  say('rMsg', data.session ? '¡Cuenta creada!' : '¡Cuenta creada! Revisa tu correo y pulsa el enlace de confirmación para entrar.');
+});
+$('fClave').addEventListener('submit', async e => {
+  e.preventDefault();
+  const {error} = await sb.auth.updateUser({password:$('nPass').value});
+  if (error) { say('nMsg', errText(error), 1); return; }
+  say('nMsg', 'Contraseña guardada.'); S.recovery = false; location.hash = ''; load();
+});
+$('logout').addEventListener('click', async () => { await sb.auth.signOut(); location.hash = ''; });
+$('refresh').addEventListener('click', load);
+
+// Inquilino
+$('fCodigo').addEventListener('submit', e => { e.preventDefault();
+  run('cCodMsg', async () => { const {data, error} = await sb.rpc('reclamar_codigo', {p_codigo:val('cCod')}); if (error) throw error; if (!data) throw new Error('El código no existe o ya fue usado.'); }, 'Cuenta vinculada.'); });
+$('fReq').addEventListener('submit', async e => {
+  e.preventDefault(); const b = $('qBtn'); b.disabled = true;
+  const ok = await run('qMsg', async () => {
+    const files = [...$('qFotos').files], fts = [];
+    for (const [i, f] of files.entries()) { say('qMsg', `Subiendo foto ${i + 1} de ${files.length}…`); fts.push(await upload(f)); }
+    return sb.from('solicitudes').insert({usuario:uid(), categoria:$('qCat').value, urgencia:$('qUrg').value, lugar:val('qLug'), horario:val('qHor'), descripcion:val('qDesc'), permiso:$('qPerm').checked, fotos:fts});
+  }, 'Solicitud enviada. Verás aquí cuando se programe la visita.');
+  if (ok) $('fReq').reset(); b.disabled = false;
+});
+$('fAviso').addEventListener('submit', async e => {
+  e.preventDefault(); const b = $('aBtn'); b.disabled = true;
+  const ok = await run('aMsg', async () => {
+    const f = $('aRec').files[0]; let recibo = null;
+    if (f) { say('aMsg', 'Subiendo recibo…'); recibo = (await upload(f)).path; }
+    return sb.from('avisos_pago').insert({usuario:uid(), monto:+$('aMonto').value, fecha:$('aFecha').value, metodo:$('aMet').value, referencia:val('aRef'), recibo});
+  }, 'Aviso enviado.');
+  if (ok) $('fAviso').reset(); b.disabled = false;
+});
+document.addEventListener('change', e => {
+  const k = e.target.dataset && e.target.dataset.up; if (!k) return;
+  const f = e.target.files[0]; if (!f) return;
+  say('up-' + k, 'Subiendo…');
+  run('up-' + k, async () => { const d = await upload(f); return sb.from('documentos').insert({usuario:uid(), requisito:k, ...d}); }, 'Subido.');
+});
+async function saveApp(send) {
+  const a = readApp();
+  if (send && (!a.nombre || !a.firma || !a.ver)) { say('sMsg', 'Completa tu nombre, tu firma y marca la certificación.', 1); return; }
+  const cur = S.apps.find(x => x.usuario === uid());
+  const row = {usuario:uid(), datos:a};
+  if (send) row.enviada = dstr(today()); else if (cur && cur.enviada) row.enviada = cur.enviada;
+  await run('sMsg', () => sb.from('aplicaciones').upsert(row), send ? 'Solicitud enviada.' : 'Borrador guardado.');
+}
+$('fApp').addEventListener('submit', e => { e.preventDefault(); saveApp(true); });
+$('sGuardar').addEventListener('click', () => saveApp(false));
+
+// Administración
+$('tSearch').addEventListener('input', renderAdmin);
+$('rqFilt').addEventListener('change', () => { $('allReqs').innerHTML = ''; renderAdmin(); });
+const copy = async (text, msgId) => { try { await navigator.clipboard.writeText(text); say(msgId, 'Copiado.'); } catch { say(msgId, 'No se pudo copiar; selecciona el texto y cópialo.', 1); } };
+const inviteMsg = c => `Hola ${c.nombre.split(' ')[0]}, te damos la bienvenida al portal de ${S.cfg.nombre || 'la administración'}: ${location.origin + location.pathname}\nPulsa "Crear cuenta" y escribe este código de invitación: ${c.codigo}\nAllí podrás solicitar servicios, ver tus pagos y subir documentos.`;
+
+document.addEventListener('click', async e => {
+  const d = e.target.closest('[data-file],[data-sel],[data-deldoc],[data-exento],[data-delpago],[data-avok],[data-avno],[data-rsave],[data-dok],[data-dno],[data-copyinv],[data-delcon]');
+  if (!d) return; const ds = d.dataset;
+  if (ds.file) return openFile(ds.file);
+  if (ds.sel) { sel = ds.sel; $('tDetail').dataset.id = ''; if (location.hash !== '#clientes') location.hash = 'clientes'; renderAdmin(); $('tDetail').scrollIntoView({block:'start'}); return; }
+  if (ds.deldoc) { const doc = S.docs.find(x => x.id === ds.deldoc); return run('foot', async () => { await sb.storage.from('documentos').remove([doc.path]); return sb.from('documentos').delete().eq('id', doc.id); }); }
+  if (ds.copyinv) { const c = S.contratos.find(x => x.id === ds.copyinv); return copy(inviteMsg(c), 'foot'); }
+  if (ds.delcon) { if (!confirm('¿Borrar este contrato y sus pagos?')) return; return run('foot', () => sb.from('contratos').delete().eq('id', ds.delcon)); }
+  const c = contratoDe(sel);
+  if (ds.exento) { const mes = ds.exento + '-01'; const has = S.exen.some(x => x.contrato === c.id && x.mes === mes);
+    return run('foot', () => has ? sb.from('exenciones').delete().match({contrato:c.id, mes}) : sb.from('exenciones').insert({contrato:c.id, mes})); }
+  if (ds.delpago) { if (!confirm('¿Borrar este pago?')) return; return run('foot', () => sb.from('pagos').delete().eq('id', ds.delpago)); }
+  if (ds.avok) { const a = S.avisos.find(x => x.id === ds.avok), k = calc(c), owe = k && k.rows.find(r => r.bal > 0);
+    return run('foot', async () => { const r = await sb.from('pagos').insert({contrato:c.id, mes:(owe ? owe.m : a.fecha.slice(0, 7)) + '-01', monto:a.monto, fecha:a.fecha, metodo:a.metodo, nota:'Aviso del cliente'}); if (r.error) throw r.error; return sb.from('avisos_pago').update({estado:'Confirmado'}).eq('id', a.id); }); }
+  if (ds.avno) return run('foot', () => sb.from('avisos_pago').update({estado:'No recibido'}).eq('id', ds.avno));
+  if (ds.dok || ds.dno) { const id = ds.dok || ds.dno, n = document.querySelector(`[data-dn="${id}"]`).value.trim();
+    return run('foot', () => sb.from('documentos').update({estado:ds.dok ? 'Aprobado' : 'Rechazado', nota:n}).eq('id', id)); }
+  if (ds.rsave) { const id = ds.rsave, g = a => document.querySelector(`[data-${a}="${id}"]`);
+    return run('rm-' + id, () => sb.from('solicitudes').update({estado:g('rs').value, visita:g('rv').value || null, nota_admin:g('rn').value.trim()}).eq('id', id), 'Guardado.'); }
+});
+$('tDetail').addEventListener('click', e => {
+  const c = contratoDe(sel);
+  if (e.target.id === 'dCopy') copy($('dRem').textContent, 'dCopyMsg');
+  if (e.target.id === 'dLink') run('foot', () => sb.from('contratos').update({inquilino:sel}).eq('id', $('dLinkSel').value));
+  if (e.target.id === 'dUnlink' && confirm('¿Desvincular este contrato del cliente?')) run('dConMsg', () => sb.from('contratos').update({inquilino:null}).eq('id', c.id));
+  if (e.target.id === 'dAsave') run('dAmsg', () => sb.from('aplicaciones').update({estado:$('dAst').value, nota:val('dAno')}).eq('usuario', sel), 'Decisión guardada.');
+});
+document.addEventListener('submit', e => {
+  const c = contratoDe(sel);
+  if (e.target.id === 'fCon') { e.preventDefault(); $('tDetail').dataset.id = '';
+    run('dConMsg', () => sb.from('contratos').update({unidad:val('dUni'), renta:+$('dRen').value || 0, dia:+$('dDia').value || 1, inicio:($('dIni').value || curYM()) + '-01'}).eq('id', c.id), 'Contrato guardado.'); }
+  if (e.target.id === 'fPago') { e.preventDefault(); $('tDetail').dataset.id = '';
+    run('pMsg', () => sb.from('pagos').insert({contrato:c.id, mes:$('pMes').value + '-01', monto:+$('pMon').value, fecha:$('pFec').value, metodo:$('pMet').value}), 'Pago registrado.'); }
+}, true);
+$('fInv').addEventListener('submit', async e => {
+  e.preventDefault();
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let code = '';
+  for (const b of crypto.getRandomValues(new Uint8Array(8))) code += A[b % A.length];
+  const row = {nombre:val('iNom'), unidad:val('iUni'), renta:+$('iRen').value, dia:+$('iDia').value || 1, inicio:($('iIni').value || curYM()) + '-01', telefono:val('iTel'), codigo:code};
+  const ok = await run('iMsg', () => sb.from('contratos').insert(row), 'Contrato creado.');
+  if (!ok) return;
+  $('fInv').reset();
+  $('iOut').innerHTML = `<div class="card" style="background:var(--soft)"><p class="small" style="margin:0">Código de ${esc(row.nombre)}</p><div class="code">${code}</div><p class="small" id="iTxt" style="white-space:pre-line"></p><div class="row"><button type="button" id="iCopy">Copiar mensaje para el inquilino</button><span class="msg" id="iCMsg"></span></div></div>`;
+  $('iTxt').textContent = inviteMsg(row);
+  $('iCopy').onclick = () => copy(inviteMsg(row), 'iCMsg');
+});
+const CF = {cNom:'nombre', cTel:'tel', cEmer:'emer', cMail:'mail', cGra:'gracia', cFijo:'fijo', cDia:'diario', cMax:'maximo', cAviso:'aviso', cInstr:'instr'};
+function fillCfg() { cfgFilled = true; for (const [id, k] of Object.entries(CF)) $(id).value = S.cfg[k] ?? ''; }
+$('fCfg').addEventListener('submit', e => {
+  e.preventDefault(); const c = {id:1};
+  for (const [id, k] of Object.entries(CF)) { const el = $(id); c[k] = el.type === 'number' ? (+el.value || 0) : el.value.trim(); }
+  run('cMsg', () => sb.from('config').upsert(c), 'Ajustes guardados.');
+});
+
+/* ================= inicio ================= */
+$('foot').textContent = 'Si tienes una emergencia que pone en riesgo a personas, llama al 911.';
+if (!sb) { S.ready = true; render(); }
+else {
+  sb.auth.onAuthStateChange((ev, session) => {
+    if (ev === 'PASSWORD_RECOVERY') S.recovery = true;
+    const changed = (S.session && S.session.user.id) !== (session && session.user.id);
+    S.session = session;
+    if (!session) { S.prof = null; S.ready = true; appFilled = false; cfgFilled = false; sel = null; render(); return; }
+    if (changed) { S.ready = false; render(); setTimeout(load, 0); } else render();
+  });
+  setInterval(() => { if (S.session && document.visibilityState === 'visible' && !document.querySelector('main').contains(document.activeElement)) load(); }, 60000);
+}
+}

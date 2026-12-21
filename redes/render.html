@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600&family=Montserrat:wght@400;500;600&family=Pinyon+Script&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fbf8f2;--ink:#151515;--gold:#b8975a;--gl:#e6d8bd;--card:#fffdf9}
+*{box-sizing:border-box;margin:0}
+body{font-variant-numeric:lining-nums;width:1080px;height:1350px;overflow:hidden;background:var(--bg);color:var(--ink);font-family:Montserrat,sans-serif}
+.p{width:1080px;height:1350px;position:relative;display:flex;flex-direction:column;align-items:center;padding:56px 56px 0;background:var(--bg)}
+.logo{text-align:center;line-height:1}
+.logo .s{font-family:"Pinyon Script",cursive;font-size:92px;line-height:1.05}
+.logo .r{display:flex;align-items:center;gap:14px;justify-content:center;font-size:17px;letter-spacing:6px;font-weight:500;margin-top:2px}
+.logo .r i{display:block;width:54px;height:1.5px;background:var(--ink)}
+.logo .lic{font-size:14px;letter-spacing:5px;margin-top:8px;display:flex;align-items:center;gap:12px;justify-content:center}
+.logo .lic i{display:block;width:74px;height:1px;background:var(--gold)}
+.t{font-variant-numeric:lining-nums;font-family:"Playfair Display",serif;text-transform:uppercase;text-align:center;font-weight:500;line-height:1.02;letter-spacing:1px}
+.gold{color:var(--gold)}
+.lead{font-size:29px;letter-spacing:2px;text-align:center;line-height:1.5;margin-top:18px}
+.rule{display:flex;align-items:center;gap:22px;width:100%;justify-content:center}
+.rule i{flex:1;height:1.5px;background:var(--gold);max-width:260px}
+.ic{flex:none;width:84px;height:84px;border-radius:50%;border:2px solid var(--gold);display:grid;place-items:center}
+.ic svg{width:42px;height:42px;fill:none;stroke:var(--gold);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.card{background:var(--card);border:2px solid var(--gl);border-radius:6px}
+.card h4{font-variant-numeric:lining-nums;font-family:"Playfair Display";font-weight:500;font-size:34px;letter-spacing:3px;text-align:center;padding:24px 10px 18px;background:#f6efe2;text-transform:uppercase}
+.card h4:after{content:"";display:block;width:50px;height:2px;background:var(--gold);margin:12px auto 0}
+.li{display:flex;gap:26px;align-items:center;padding:22px 26px;border-top:1px solid #eee5d4;font-size:28px;line-height:1.35;letter-spacing:.6px}
+.li:first-of-type{border-top:0}
+.foot{margin-top:0;width:1080px;border-top:1.5px solid var(--gl);display:flex;justify-content:center;align-items:center;gap:16px;padding:24px 20px 28px;font-size:17px;font-weight:500;letter-spacing:.3px;white-space:nowrap}
+.foot span{display:flex;align-items:center;gap:9px}
+.foot svg{width:26px;height:26px;fill:none;stroke:var(--gold);stroke-width:1.5}
+.foot b{width:1.5px;height:34px;background:var(--gl)}
+.num{flex:none;width:76px;height:76px;border-radius:50%;border:2px solid var(--gold);display:grid;place-items:center;font:500 38px "Playfair Display";font-variant-numeric:lining-nums;color:var(--gold)}
+.step{display:flex;gap:30px;align-items:center;padding:30px 10px;border-bottom:1px solid #eee5d4;font-size:35px;letter-spacing:.6px;line-height:1.3}
+.box{font-family:"Playfair Display";font-size:34px;letter-spacing:2px;text-transform:uppercase;padding:30px 20px;text-align:center}
+main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;padding-bottom:20px}
+</style></head><body><div id="root"></div>
+<script>
+const I={
+ key:'<circle cx="7.5" cy="15.5" r="4.5"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/>',
+ sign:'<path d="M5 22V3M5 5h14v8H5"/><path d="M9 9h6"/>',
+ house:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+ up:'<path d="M4 18l6-6 4 4 6-8"/><path d="M15 8h5v5"/>',
+ down:'<path d="M4 6l6 6 4-4 6 8"/><path d="M15 16h5v-5"/>',
+ box:'<path d="M3 8l9-5 9 5-9 5z"/><path d="M3 8v8l9 5 9-5V8M12 13v8"/>',
+ tool:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',
+ brush:'<path d="M4 4h12v5H4z"/><path d="M16 6h3v5h-8v3"/><path d="M10 14h2v7h-2z"/>',
+ spark:'<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/>',
+ door:'<path d="M6 21V3h12v18"/><path d="M3 21h18"/><circle cx="14.5" cy="12" r=".8"/>',
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',
+ pin:'<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+ money:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
+ bed:'<path d="M3 18V7M3 14h18v4M21 14v-3a3 3 0 0 0-3-3h-7v6"/><circle cx="7" cy="11" r="1.8"/>',
+ cam:'<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/>',
+ phone:'<path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/>',
+ mail:'<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 6l9 7 9-7"/>',
+ web:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'};
+const ic=(k,s='')=>`<span class="ic" style="${s}"><svg viewBox="0 0 24 24">${I[k]}</svg></span>`;
+const sv=k=>`<svg viewBox="0 0 24 24">${I[k]}</svg>`;
+const logo=`<div class="logo"><div class="s">Lizamar Rivera</div><div class="r"><i></i>REAL ESTATE<i></i></div><div class="lic"><i></i>C18846<i></i></div></div>`;
+const foot=`<div class="foot"><span>${sv('phone')}787-530-7414</span><b></b><span>${sv('phone')}787-671-7343</span><b></b><span>${sv('mail')}info@propertysolutionspr.net</span><b></b><span>${sv('web')}www.LizamarRealEstate.com</span></div>`;
+const rule=(t,sz=70)=>`<div class="rule" style="margin:6px 0"><i></i><span class="t gold" style="font-size:${sz}px">${t}</span><i></i></div>`;
+const D={
+'01-feliz-ano':`<div class="p">${logo}<main>
+ <div class="t" style="font-size:132px;margin-top:54px">Feliz</div>${rule('2027',120)}
+ <div class="lead" style="margin-top:20px">¿Este es tu año para dar el próximo paso?</div>
+ <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:22px;width:100%;margin-top:48px">
+ ${[['key','Comprar','tu primera casa'],['sign','Vender','tu propiedad'],['house','Alquilar','tu nuevo hogar']].map(([k,a,b])=>`<div class="card" style="padding:38px 16px;text-align:center">${ic(k,'margin:0 auto 22px')}<div class="t" style="font-size:38px;letter-spacing:3px">${a}</div><div style="font-size:22px;letter-spacing:1px;margin-top:10px">${b}</div></div>`).join('')}
+ </div>
+ <div class="lead" style="margin-top:44px">Te acompaño en cada paso del proceso.</div></main>${foot}</div>`,
+'03-pasos-comprar':`<div class="p">${logo}<main>
+ <div class="t" style="font-size:118px;margin-top:40px">5 pasos</div>
+ ${rule('para comprar',40)}
+ <div class="t" style="font-size:56px;margin-top:6px">tu primera casa</div>
+ <div style="width:100%;margin-top:28px">
+ ${['Revisa tu crédito y tu presupuesto','Precualifícate con tu banco o cooperativa','Busca propiedades con un profesional','Haz tu oferta y firma la opción de compra','Inspección, tasación y cierre: ¡tus llaves!'].map((s,i)=>`<div class="step"><span class="num">${i+1}</span><span>${s}</span></div>`).join('')}
+ </div></main>${foot}</div>`,
+'04-cuanto-vale':`<div class="p">${logo}<main>
+ <div class="t" style="font-size:96px;margin-top:46px">¿Cuánto vale</div>
+ <div class="t" style="font-size:96px">tu propiedad</div>${rule('hoy?',96)}
+ <div class="lead">El precio correcto es la clave para vender bien.</div>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;width:100%;margin-top:40px">
+  <div class="card"><h4>Precio alto</h4><div class="li">${ic('up')}<span>La propiedad pasa meses en el mercado.</span></div></div>
+  <div class="card"><h4>Precio bajo</h4><div class="li">${ic('down')}<span>Dejas dinero sobre la mesa.</span></div></div>
+ </div>
+ <div class="lead" style="margin-top:38px">Comparo tu propiedad con ventas recientes<br>de tu zona para recomendarte un precio realista.</div>
+ <div class="t gold" style="font-size:34px;letter-spacing:4px;margin-top:22px">Pide tu evaluación</div></main>${foot}</div>`,
+'06-en-venta':`<div class="p" style="padding-top:44px">${logo}<main>
+ <div style="width:100%;height:560px;margin-top:30px;border:2px solid var(--gl);background:repeating-linear-gradient(45deg,#f3ece0 0 26px,#f8f3ea 26px 52px);display:grid;place-items:center;text-align:center">
+  <div>${ic('cam','margin:0 auto 14px;width:110px;height:110px')}<div style="font-size:24px;letter-spacing:3px;text-transform:uppercase">Foto de la propiedad</div></div></div>
+ ${rule('En venta',84)}
+ <div class="lead" style="letter-spacing:6px;margin-top:0;text-transform:uppercase">[Pueblo], Puerto Rico</div>
+ <div class="t" style="font-size:80px;margin-top:14px">$[precio]</div>
+ <div style="display:flex;gap:40px;margin-top:24px;font-size:26px;letter-spacing:1px">
+  ${[['bed','[#] cuartos'],['spark','[#] baños'],['house','[área]']].map(([k,t])=>`<span style="display:flex;align-items:center;gap:12px">${ic(k,'width:60px;height:60px')}${t}</span>`).join('')}</div></main>${foot}</div>`,
+'07-preparar':`<div class="p">${logo}<main>
+ <div class="t" style="font-size:92px;margin-top:40px">Prepara tu casa</div>${rule('para vender',64)}
+ <div class="lead" style="margin-top:8px">Pequeños cambios causan una gran primera impresión.</div>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;width:100%;margin-top:34px">
+ ${[['box','Saca lo que no uses'],['tool','Repara los detalles pequeños'],['brush','Pinta con colores claros'],['spark','Limpia cocina y baños a fondo'],['door','Cuida la entrada'],['sun','Abre cortinas y enciende luces']].map(([k,t])=>`<div class="card li" style="border:2px solid var(--gl);padding:24px 22px">${ic(k)}<span>${t}</span></div>`).join('')}
+ </div></main>${foot}</div>`,
+'12-que-buscas':`<div class="p">${logo}<main>
+ <div class="t" style="font-size:112px;margin-top:46px">¿Buscas</div>${rule('casa?',112)}
+ <div class="lead">Envíame un mensaje con lo que necesitas<br>y te envío opciones que se ajusten a ti.</div>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:22px;width:100%;margin-top:44px">
+ ${[['pin','Pueblo o zona'],['money','Presupuesto'],['bed','Cuartos'],['key','Compra o alquiler']].map(([k,t])=>`<div class="card" style="display:flex;align-items:center;gap:24px;padding:30px 28px">${ic(k)}<span class="t" style="font-size:32px;letter-spacing:2px;text-align:left">${t}</span></div>`).join('')}
+ </div>
+ <div class="t gold" style="font-size:36px;letter-spacing:5px;margin-top:46px">Escríbeme hoy</div></main>${foot}</div>`
+};
+window.show=k=>{document.getElementById('root').innerHTML=D[k]};
+window.KEYS=Object.keys(D);
+</script></body></html>

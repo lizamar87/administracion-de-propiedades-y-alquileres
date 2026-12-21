@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Property Solutions</title>
+<meta name="description" content="Property Solutions: portal para inquilinos. Solicitudes de servicio, pagos y documentos.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <div class="top">
+   <div><h1 id="propName">Property Solutions</h1><p class="sub" id="who">Cargando…</p></div>
+   <div class="row"><button class="ghost" id="refresh" hidden>Actualizar</button><button class="ghost" id="logout" hidden>Cerrar sesión</button></div>
+  </div>
+  <nav id="nav" aria-label="Secciones"></nav>
+ </div>
+</header>
+
+<main class="band"><div class="wrap">
+<p class="alert" id="setupMsg" hidden>Falta configurar la conexión: abre <b>config.js</b> y pega la dirección y la clave de tu proyecto de Supabase (ver LEEME.md).</p>
+
+<!-- ========== ACCESO ========== -->
+<section class="view" id="v-acceso" hidden>
+ <div class="auth">
+  <form class="card stack-v" id="fLogin">
+   <h2>Iniciar sesión</h2>
+   <div><label for="lEmail">Correo electrónico</label><input id="lEmail" type="email" autocomplete="email" required></div>
+   <div><label for="lPass">Contraseña</label><input id="lPass" type="password" autocomplete="current-password" required></div>
+   <div class="row"><button class="acc">Entrar</button><button type="button" class="link" id="forgot">Olvidé mi contraseña</button></div>
+   <p class="msg" id="lMsg"></p>
+   <svg class="house" viewBox="0 0 400 220" aria-hidden="true">
+    <polygon points="70,105 200,30 330,105" fill="#0b1f4b"/><polygon points="200,30 330,105 300,105 200,48" fill="#16306e"/>
+    <rect x="95" y="100" width="210" height="92" fill="#dfe5f2"/><rect x="230" y="100" width="75" height="92" fill="#c4cde3"/>
+    <rect x="182" y="130" width="38" height="62" rx="3" fill="#e0115f"/>
+    <rect x="115" y="122" width="44" height="34" rx="3" fill="#0b1f4b"/><rect x="245" y="122" width="44" height="34" rx="3" fill="#0b1f4b"/>
+    <ellipse cx="200" cy="194" rx="150" ry="6" fill="#0b1f4b" opacity=".18"/>
+    <circle cx="350" cy="150" r="28" fill="#7d8bb0" opacity=".5"/><rect x="347" y="160" width="6" height="32" fill="#7d8bb0"/>
+   </svg>
+  </form>
+  <form class="card stack-v" id="fReg">
+   <h2>Crear cuenta / Registrarse</h2>
+   <div class="g2">
+    <div><label for="rNom">Nombre completo</label><input id="rNom" required autocomplete="name"></div>
+    <div><label for="rTel">Teléfono</label><input id="rTel" type="tel" required autocomplete="tel"></div>
+    <div><label for="rEmail">Correo electrónico</label><input id="rEmail" type="email" required autocomplete="email"></div>
+    <div><label for="rPass">Contraseña (mínimo 8)</label><input id="rPass" type="password" minlength="8" required autocomplete="new-password"></div>
+    <div><label for="rTipo">Soy</label><select id="rTipo"><option value="inquilino">Inquilino actual</option><option value="solicitante">Solicitante (quiero alquilar)</option></select></div>
+    <div><label for="rUni">Propiedad / unidad</label><input id="rUni" placeholder="Ej. Apto 2B"></div>
+   </div>
+   <div><label for="rCod">Código de invitación (si te dieron uno)</label><input id="rCod" autocomplete="off" style="text-transform:uppercase"></div>
+   <label class="chk"><input type="checkbox" id="rAcepta" required> Acepto que la administración use estos datos para gestionar mi alquiler.</label>
+   <div class="row"><button class="acc">Crear mi cuenta</button></div>
+   <p class="msg" id="rMsg"></p>
+  </form>
+ </div>
+</section>
+
+<!-- ========== NUEVA CONTRASEÑA ========== -->
+<section class="view" id="v-clave" hidden>
+ <form class="card stack-v" id="fClave" style="max-width:520px">
+  <h2>Nueva contraseña</h2>
+  <div><label for="nPass">Escribe tu nueva contraseña</label><input id="nPass" type="password" minlength="8" required autocomplete="new-password"></div>
+  <button class="acc">Guardar contraseña</button><p class="msg" id="nMsg"></p>
+ </form>
+</section>
+
+<!-- ========== INQUILINO: INICIO ========== -->
+<section class="view" id="v-inicio" hidden>
+ <div class="hero">
+  <div id="payAlert"></div>
+  <div class="card stack-v">
+   <h3>Accesos rápidos</h3>
+   <div class="row"><a class="btn acc" href="#servicio">Solicitar servicio</a><a class="btn" href="#pagos">Ver pagos</a><a class="btn" href="#documentos">Subir documentos</a></div>
+   <p class="small mut" id="contactBox" style="margin:0"></p>
+  </div>
+ </div>
+ <div class="grid" style="margin-top:18px">
+  <div class="card"><h3>Mis solicitudes abiertas</h3><div id="homeReqs" class="list"></div></div>
+  <div class="card"><h3>Requisitos y documentos</h3><div id="homeDocs"></div></div>
+  <div class="card stack-v"><h3>Mi cuenta</h3><div id="homeProfile"></div>
+   <form id="fCodigo" class="stack-v" hidden><div><label for="cCod">¿Te dieron un código de invitación?</label><input id="cCod" autocomplete="off" style="text-transform:uppercase"></div><div class="row"><button>Vincular</button><span class="msg" id="cCodMsg"></span></div></form>
+  </div>
+ </div>
+</section>
+
+<!-- ========== INQUILINO: SERVICIO ========== -->
+<section class="view" id="v-servicio" hidden>
+ <div class="grid">
+  <form class="card stack-v" id="fReq">
+   <h2>Solicitar servicio</h2>
+   <p class="small alert" style="padding:12px 14px;margin:0">¿Fuego, olor a gas o inundación grave? Sal de la propiedad y llama al <b>911</b>. Luego llama a emergencias de mantenimiento: <b id="emerTel">la oficina</b>.</p>
+   <div class="g2">
+    <div><label for="qCat">Tipo de problema</label><select id="qCat"><option>Plomería</option><option>Eléctrico</option><option>Aire acondicionado</option><option>Electrodomésticos</option><option>Cerraduras / llaves</option><option>Filtraciones / techo</option><option>Plagas</option><option>Puertas / ventanas</option><option>Otro</option></select></div>
+    <div><label for="qUrg">Urgencia</label><select id="qUrg"><option value="Normal">Normal (puede esperar unos días)</option><option value="Urgente">Urgente (24–48 horas)</option><option value="Emergencia">Emergencia (daño activo)</option></select></div>
+    <div><label for="qLug">¿Dónde en la propiedad?</label><input id="qLug" placeholder="Ej. baño principal"></div>
+    <div><label for="qHor">Horario preferido para la visita</label><input id="qHor" placeholder="Ej. lunes a viernes después de las 3 pm"></div>
+   </div>
+   <div><label for="qDesc">Describe lo que pasó</label><textarea id="qDesc" required placeholder="Desde cuándo ocurre, qué has notado, si empeora…"></textarea></div>
+   <label class="chk"><input type="checkbox" id="qPerm"> Autorizo la entrada del técnico aunque yo no esté presente.</label>
+   <div><label for="qFotos">Fotos (opcional)</label><input id="qFotos" type="file" accept="image/*" multiple></div>
+   <div class="row"><button class="acc" id="qBtn">Enviar solicitud</button></div><p class="msg" id="qMsg"></p>
+  </form>
+  <div class="card"><h2>Historial de solicitudes</h2><div id="reqList" class="list"></div></div>
+ </div>
+</section>
+
+<!-- ========== INQUILINO: PAGOS ========== -->
+<section class="view" id="v-pagos" hidden>
+ <div class="stack-v">
+  <div id="payAlert2"></div>
+  <div class="grid">
+   <div class="card"><h2>Estado de cuenta</h2><div class="scroll" id="ledTable"></div><p class="small mut" id="feeRule"></p></div>
+   <div class="stack-v">
+    <div class="card"><h3>Cómo pagar</h3><p id="payInstr" class="small" style="white-space:pre-line"></p></div>
+    <form class="card stack-v" id="fAviso">
+     <h3>Avisar que hice un pago</h3>
+     <p class="small mut" style="margin:0">La administración lo confirma y lo aplica a tu cuenta.</p>
+     <div class="g2">
+      <div><label for="aMonto">Monto</label><input id="aMonto" type="number" min="0" step="0.01" required></div>
+      <div><label for="aFecha">Fecha del pago</label><input id="aFecha" type="date" required></div>
+      <div><label for="aMet">Método</label><select id="aMet"><option>ATH Móvil</option><option>Transferencia</option><option>Cheque</option><option>Giro</option><option>Efectivo</option><option>Otro</option></select></div>
+      <div><label for="aRef">Número de confirmación</label><input id="aRef"></div>
+     </div>
+     <div><label for="aRec">Recibo (opcional)</label><input id="aRec" type="file" accept="image/*,application/pdf"></div>
+     <div class="row"><button id="aBtn">Enviar aviso</button></div><p class="msg" id="aMsg"></p>
+     <div id="avisoList" class="list small"></div>
+    </form>
+   </div>
+  </div>
+ </div>
+</section>
+
+<!-- ========== INQUILINO: DOCUMENTOS ========== -->
+<section class="view" id="v-documentos" hidden>
+ <div class="grid">
+  <div class="card stack-v">
+   <h2>Requisitos</h2>
+   <p class="small mut">Sube cada documento en PDF o foto clara (máximo 20 MB). Si un documento muestra tu número de Seguro Social o de cuenta bancaria, tapa todo excepto los últimos 4 dígitos.</p>
+   <div id="reqDocs" class="list"></div>
+  </div>
+  <form class="card stack-v" id="fApp">
+   <h2>Solicitud de alquiler</h2>
+   <div id="appStatus"></div>
+   <h3>Solicitante</h3>
+   <div class="g2">
+    <div><label for="sNom">Nombre completo</label><input id="sNom" required></div>
+    <div><label for="sNac">Fecha de nacimiento</label><input id="sNac" type="date"></div>
+    <div><label for="sTel">Teléfono</label><input id="sTel" type="tel"></div>
+    <div><label for="sEmail">Correo</label><input id="sEmail" type="email"></div>
+    <div><label for="sUni">Unidad que te interesa</label><input id="sUni"></div>
+    <div><label for="sMud">Fecha deseada de mudanza</label><input id="sMud" type="date"></div>
+   </div>
+   <h3>Vivienda actual</h3>
+   <div class="g2">
+    <div><label for="sDir">Dirección actual</label><input id="sDir"></div>
+    <div><label for="sTiem">Tiempo en esa dirección</label><input id="sTiem"></div>
+    <div><label for="sArr">Arrendador actual</label><input id="sArr"></div>
+    <div><label for="sArrTel">Teléfono del arrendador</label><input id="sArrTel" type="tel"></div>
+   </div>
+   <div><label for="sMot">Motivo de la mudanza</label><input id="sMot"></div>
+   <h3>Empleo e ingresos</h3>
+   <div class="g2">
+    <div><label for="sPat">Patrono</label><input id="sPat"></div>
+    <div><label for="sPue">Puesto</label><input id="sPue"></div>
+    <div><label for="sIng">Ingreso mensual</label><input id="sIng" type="number" min="0"></div>
+    <div><label for="sAnt">Tiempo en el empleo</label><input id="sAnt"></div>
+   </div>
+   <h3>Hogar</h3>
+   <div class="g2">
+    <div><label for="sOcu">Ocupantes (nombres y edades)</label><input id="sOcu"></div>
+    <div><label for="sMas">Mascotas</label><input id="sMas" placeholder="Ninguna, o tipo y tamaño"></div>
+    <div><label for="sVeh">Vehículos</label><input id="sVeh"></div>
+    <div><label for="sDes">¿Has tenido un desahucio?</label><select id="sDes"><option value="">Selecciona</option><option>No</option><option>Sí</option></select></div>
+   </div>
+   <h3>Referencias y emergencia</h3>
+   <div class="g2">
+    <div><label for="sRef1">Referencia personal 1 (nombre y teléfono)</label><input id="sRef1"></div>
+    <div><label for="sRef2">Referencia personal 2 (nombre y teléfono)</label><input id="sRef2"></div>
+    <div><label for="sEme">Contacto de emergencia</label><input id="sEme"></div>
+   </div>
+   <label class="chk"><input type="checkbox" id="sAut"> Autorizo verificar mi crédito, referencias e historial de alquiler.</label>
+   <label class="chk"><input type="checkbox" id="sVer"> Certifico que la información es correcta.</label>
+   <div class="g2">
+    <div><label for="sFir">Firma (escribe tu nombre)</label><input id="sFir"></div>
+    <div><label for="sFec">Fecha</label><input id="sFec" type="date"></div>
+   </div>
+   <div class="row"><button type="button" class="ghost" id="sGuardar">Guardar borrador</button><button class="acc" id="sEnviar">Enviar solicitud</button></div>
+   <p class="msg" id="sMsg"></p>
+  </form>
+ </div>
+</section>
+
+<!-- ========== ADMIN: PANEL ========== -->
+<section class="view" id="v-panel" hidden>
+ <div class="stack-v">
+  <div class="kpis" id="kpis"></div>
+  <div class="grid">
+   <div class="card"><h3>Pagos atrasados</h3><div id="lateList" class="list"></div></div>
+   <div class="card"><h3>Solicitudes de servicio abiertas</h3><div id="openReqs" class="list"></div></div>
+   <div class="card"><h3>Pendiente de revisar</h3><div id="pendList" class="list"></div></div>
+  </div>
+ </div>
+</section>
+
+<!-- ========== ADMIN: CLIENTES ========== -->
+<section class="view" id="v-clientes" hidden>
+ <div class="admin2">
+  <div class="card"><h3>Clientes</h3><input id="tSearch" placeholder="Buscar por nombre o unidad" aria-label="Buscar"><div id="tList" style="margin-top:10px"></div></div>
+  <div id="tDetail" class="stack-v"><div class="card mut">Selecciona un cliente para ver su contrato, pagos, solicitudes y documentos.</div></div>
+ </div>
+</section>
+
+<!-- ========== ADMIN: CREAR CUENTA ========== -->
+<section class="view" id="v-cuentas" hidden>
+ <div class="grid">
+  <form class="card stack-v" id="fInv">
+   <h2>Crear cuenta de inquilino</h2>
+   <p class="small mut" style="margin:0">Registra el contrato y el portal genera un código. Envíaselo al inquilino junto con el enlace del portal: al registrarse con ese código, su cuenta queda vinculada a este contrato.</p>
+   <div class="g2">
+    <div><label for="iNom">Nombre del inquilino</label><input id="iNom" required></div>
+    <div><label for="iUni">Propiedad / unidad</label><input id="iUni" required></div>
+    <div><label for="iRen">Renta mensual</label><input id="iRen" type="number" min="0" step="0.01" required></div>
+    <div><label for="iDia">Día de pago</label><input id="iDia" type="number" min="1" max="28" value="1" required></div>
+    <div><label for="iIni">Primer mes a cobrar</label><input id="iIni" type="month" required></div>
+    <div><label for="iTel">Teléfono (opcional)</label><input id="iTel" type="tel"></div>
+   </div>
+   <div class="row"><button class="acc">Crear cuenta y código</button></div><p class="msg" id="iMsg"></p>
+   <div id="iOut"></div>
+  </form>
+  <div class="card"><h2>Contratos</h2><div id="invList" class="list"></div></div>
+ </div>
+</section>
+
+<!-- ========== ADMIN: SOLICITUDES ========== -->
+<section class="view" id="v-solicitudes" hidden>
+ <div class="card">
+  <div class="row between"><h2 style="margin:0">Solicitudes de servicio</h2>
+   <select id="rqFilt" aria-label="Filtrar" style="width:auto"><option value="abiertas">Abiertas</option><option value="todas">Todas</option><option>Completada</option><option>Cancelada</option></select></div>
+  <div id="allReqs" class="list" style="margin-top:12px"></div>
+ </div>
+</section>
+
+<!-- ========== ADMIN: AJUSTES ========== -->
+<section class="view" id="v-ajustes" hidden>
+ <form class="card stack-v" id="fCfg" style="max-width:860px">
+  <h2>Ajustes de la propiedad</h2>
+  <div class="g2">
+   <div><label for="cNom">Nombre de la administración</label><input id="cNom"></div>
+   <div><label for="cTel">Teléfono de oficina</label><input id="cTel"></div>
+   <div><label for="cEmer">Teléfono de emergencias de mantenimiento</label><input id="cEmer"></div>
+   <div><label for="cMail">Correo de la oficina</label><input id="cMail"></div>
+  </div>
+  <h3>Recargos por atraso</h3>
+  <div class="g2">
+   <div><label for="cGra">Días de gracia</label><input id="cGra" type="number" min="0"></div>
+   <div><label for="cFijo">Recargo fijo</label><input id="cFijo" type="number" min="0" step="0.01"></div>
+   <div><label for="cDia">Recargo diario después de la gracia</label><input id="cDia" type="number" min="0" step="0.01"></div>
+   <div><label for="cMax">Recargo máximo por mes (0 = sin límite)</label><input id="cMax" type="number" min="0" step="0.01"></div>
+   <div><label for="cAviso">Mostrar recordatorio con cuántos días de antelación</label><input id="cAviso" type="number" min="0"></div>
+  </div>
+  <div><label for="cInstr">Instrucciones de pago</label><textarea id="cInstr" placeholder="ATH Móvil: …&#10;Transferencia: …&#10;Cheques a nombre de …"></textarea></div>
+  <div class="row"><button class="acc">Guardar ajustes</button></div><p class="msg" id="cMsg"></p>
+ </form>
+</section>
+
+<footer style="margin-top:28px" id="foot"></footer>
+</div></main>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
