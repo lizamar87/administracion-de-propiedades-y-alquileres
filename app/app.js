@@ -131,14 +131,20 @@ const TT = [['inicio','Inicio'],['servicio','Solicitar servicio'],['pagos','Pago
 const TA = [['panel','Panel'],['clientes','Clientes'],['cuentas','Crear cuenta'],['solicitudes','Solicitudes'],['ajustes','Ajustes']];
 function tabs() {
   if (S.recovery) return [['clave','Nueva contraseña']];
-  if (!S.session) return [['acceso','Iniciar sesión']];
-  if (!S.ready) return [['inicio','Inicio']];
-  return isAdmin() ? TA : TT;
+  const K = ['contacto','Contáctanos'];
+  if (!S.session) return [['acceso','Iniciar sesión'], K];
+  if (!S.ready) return [['inicio','Inicio'], K];
+  return [...(isAdmin() ? TA : TT), K];
 }
 function route() {
   const ts = tabs(), h = location.hash.slice(1), cur = ts.some(t => t[0] === h) ? h : ts[0][0];
   $('nav').innerHTML = ts.map(([k, t]) => `<a href="#${k}"${k === cur ? ' aria-current="page"' : ''}>${t}</a>`).join('');
   document.querySelectorAll('.view').forEach(v => v.hidden = v.id !== 'v-' + cur);
+  const cf = S.cfg || {};
+  if (cf.tel) { $('kTel').textContent = cf.tel; $('kTel').href = 'tel:+1' + cf.tel.replace(/\D/g, '').slice(-10); }
+  if (cf.mail) { $('kMail').textContent = cf.mail.toLowerCase(); $('kMail').href = 'mailto:' + cf.mail; }
+  if (cf.horario) $('kHor').textContent = cf.horario;
+  if (cf.emer) $('kEmer').textContent = cf.emer;
   $('logout').hidden = !S.session; $('refresh').hidden = !S.session || S.recovery;
 }
 addEventListener('hashchange', route);

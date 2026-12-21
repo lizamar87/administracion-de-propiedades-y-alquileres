@@ -34,7 +34,13 @@
    <div><label for="lPass">Contraseña</label><input id="lPass" type="password" autocomplete="current-password" required></div>
    <div class="row"><button class="acc">Entrar</button><button type="button" class="link" id="forgot">Olvidé mi contraseña</button></div>
    <p class="msg" id="lMsg"></p>
-   <figure class="office"><img src="oficina.jpg" alt="Entrada de la oficina de Property Solutions" width="1000" height="750" loading="lazy"><figcaption>Nuestra oficina · 66 Calle Santiago Iglesias, San Juan</figcaption></figure>
+   <svg class="house" viewBox="0 0 400 180" aria-hidden="true" fill="none" stroke-linejoin="round">
+    <path d="M80 86 L200 24 L320 86" stroke="#151515" stroke-width="2"/>
+    <path d="M100 76 V160 H300 V76" stroke="#151515" stroke-width="2"/>
+    <path d="M184 160 V118 H216 V160" stroke="#b8975a" stroke-width="2"/>
+    <rect x="124" y="100" width="34" height="28" stroke="#151515" stroke-width="1.5"/><rect x="242" y="100" width="34" height="28" stroke="#151515" stroke-width="1.5"/>
+    <path d="M60 160 H340" stroke="#b8975a" stroke-width="1"/>
+   </svg>
   </form>
   <form class="card stack-v" id="fReg">
    <h2>Crear cuenta / Registrarse</h2>
@@ -55,6 +61,24 @@
 </section>
 
 <!-- ========== NUEVA CONTRASEÑA ========== -->
+<section class="view" id="v-contacto" hidden>
+ <h2>Contáctanos</h2>
+ <div class="contact-grid">
+  <div class="card stack-v">
+   <div><label>Teléfono</label><p class="cline"><a id="kTel" href="tel:+17876717343">787-671-7343</a></p></div>
+   <div><label>Correo electrónico</label><p class="cline"><a id="kMail" href="mailto:info@propertysolutionspr.net">info@propertysolutionspr.net</a></p></div>
+   <div><label>Oficina</label><p class="cline">66 Calle Santiago Iglesias<br>Condado Tropic Sun Apartments<br>San Juan, PR 00907</p>
+    <p class="small" style="margin:6px 0 0"><a href="https://www.google.com/maps/search/?api=1&amp;query=66+Calle+Santiago+Iglesias,+San+Juan,+PR+00907" target="_blank" rel="noopener">Cómo llegar en Google Maps →</a></p></div>
+   <div><label>Horario de oficina</label><p class="cline" id="kHor">lunes a viernes, 9:00 a.m. a 5:00 p.m.</p></div>
+   <div><label>Emergencias (24 horas)</label><p class="cline small">Fuego, explosión, olor a gas o inundación con daños: llama primero al <b>911</b> y luego al <b id="kEmer">787-530-7414 o 787-671-7343</b>.</p></div>
+  </div>
+  <div class="map"><iframe title="Mapa de la oficina de Property Solutions" src="https://www.google.com/maps?q=66+Calle+Santiago+Iglesias,+San+Juan,+PR+00907&amp;output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
+ </div>
+ <div class="photos one">
+  <figure class="office"><img src="edificio.jpg" alt="Fachada del edificio Condado Tropic Sun Apartments" width="1200" height="900" loading="lazy"><figcaption>El edificio · 66 Calle Santiago Iglesias</figcaption></figure>
+ </div>
+</section>
+
 <section class="view" id="v-clave" hidden>
  <form class="card stack-v" id="fClave" style="max-width:520px">
   <h2>Nueva contraseña</h2>
