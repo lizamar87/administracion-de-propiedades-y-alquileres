@@ -41,7 +41,7 @@ const C = window.PORTAL_CONFIG || {};
 const configured = C.SUPABASE_URL && !/PEGA-AQUI/.test(C.SUPABASE_URL) && C.SUPABASE_ANON_KEY && !/PEGA-AQUI/.test(C.SUPABASE_ANON_KEY);
 const sb = configured && window.supabase ? window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY) : null;
 
-const S = {session:null, prof:null, cfg:{}, contratos:[], pagos:[], exen:[], avisos:[], sols:[], docs:[], apps:[], profiles:[], duenos:[], fotosE:[], cargos:[], pagosAdm:[], remesas:[], ready:false, recovery:false};
+const S = {session:null, prof:null, cfg:{}, contratos:[], pagos:[], exen:[], avisos:[], sols:[], docs:[], apps:[], profiles:[], duenos:[], fotosE:[], cargos:[], pagosAdm:[], remesas:[], cuentas:[], hist:[], ready:false, recovery:false};
 let sel = null;
 const uid = () => S.session && S.session.user.id;
 const isAdmin = () => S.prof && S.prof.rol === 'admin';
@@ -50,17 +50,17 @@ const isOwner = () => !isAdmin() && S.duenos.some(d => d.usuario === uid());
 async function load() {
   if (!sb || !S.session) { S.ready = true; render(); return; }
   const q = t => sb.from(t).select('*');
-  const [p, cfg, con, pag, ex, av, so, doc, ap, prs, du, fe, ca, pa, rm] = await Promise.all([
+  const [p, cfg, con, pag, ex, av, so, doc, ap, prs, du, fe, ca, pa, rm, cp, hi] = await Promise.all([
     sb.from('profiles').select('*').eq('id', uid()).maybeSingle(),
     sb.from('config').select('*').eq('id', 1).maybeSingle(),
     q('contratos').order('nombre'), q('pagos').order('fecha', {ascending:false}), q('exenciones'),
     q('avisos_pago').order('created_at', {ascending:false}), q('solicitudes').order('created_at', {ascending:false}),
     q('documentos').order('created_at', {ascending:false}), q('aplicaciones'),
-    q('profiles').order('nombre'), q('propietarios').order('nombre'), q('fotos_estado').order('created_at'), q('cargos_adm'), q('pagos_adm'), q('remesas')]);
-  const firstErr = [p, cfg, con, pag, ex, av, so, doc, ap, prs, du, fe, ca, pa, rm].find(r => r.error);
+    q('profiles').order('nombre'), q('propietarios').order('nombre'), q('fotos_estado').order('created_at'), q('cargos_adm'), q('pagos_adm'), q('remesas'), q('cuentas_pago'), q('historial').order('id', {ascending:false}).limit(400)]);
+  const firstErr = [p, cfg, con, pag, ex, av, so, doc, ap, prs, du, fe, ca, pa, rm, cp].find(r => r.error);
   if (firstErr) $('foot').textContent = errText(firstErr.error);
   S.prof = p.data; S.cfg = cfg.data || {}; S.contratos = con.data || []; S.pagos = pag.data || []; S.exen = ex.data || [];
-  S.avisos = av.data || []; S.sols = so.data || []; S.docs = doc.data || []; S.apps = ap.data || []; S.profiles = prs.data || []; S.duenos = du.data || []; S.fotosE = fe.data || []; S.cargos = ca.data || []; S.pagosAdm = pa.data || []; S.remesas = rm.data || [];
+  S.avisos = av.data || []; S.sols = so.data || []; S.docs = doc.data || []; S.apps = ap.data || []; S.profiles = prs.data || []; S.duenos = du.data || []; S.fotosE = fe.data || []; S.cargos = ca.data || []; S.pagosAdm = pa.data || []; S.remesas = rm.data || []; S.cuentas = cp.data || []; S.hist = hi.data || [];
   S.ready = true;
   render();
 }
@@ -130,7 +130,7 @@ function ledTable(c, admin) {
 
 /* ================= navegación ================= */
 const TT = [['inicio','Inicio'],['contrato','Mi contrato'],['servicio','Solicitar servicio'],['pagos','Pagos'],['documentos','Documentos']];
-const TA = [['panel','Panel'],['contratos','Contratos'],['duenos','Dueños'],['clientes','Clientes'],['solicitudes','Solicitudes'],['ajustes','Ajustes']];
+const TA = [['panel','Panel'],['contratos','Contratos'],['duenos','Dueños'],['clientes','Clientes'],['solicitudes','Solicitudes'],['historial','Historial'],['ajustes','Ajustes']];
 const TO = [['propiedades','Mis propiedades']];
 function tabs() {
   if (S.recovery) return [['clave','Nueva contraseña']];
@@ -278,6 +278,7 @@ function ownerLedger(c, admin) {
   }
   const porEnviar = rows.filter(r => r.pend).reduce((t, r) => t + r.neto, 0);
   return `<div class="card stack-v"><div class="row between"><h3 style="margin:0">Liquidación ${admin ? 'al dueño' : 'de la renta'}</h3>${porEnviar ? `<span class="pill p-warn">Por enviar ${money(porEnviar)}</span>` : '<span class="pill p-ok">Al día</span>'}</div>
+  ${admin && du ? `<p class="small" style="margin:0"><span class="mut">Enviar a:</span> ${cuentaTxt(du)}</p>` : ''}
   <p class="small mut" style="margin:0">El inquilino paga a ${esc(S.cfg.nombre || 'Property Solutions')}. Cada mes se descuenta el cargo de administración (${money(cargoDe(c))}) y se envía el resto ${admin ? 'al dueño' : 'a usted'}${du && admin ? ' (' + esc(du.nombre) + ')' : ''}.</p>${met}
   ${rows.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Mes</th><th>Renta cobrada</th><th>Cargo adm.</th><th>${admin ? 'Neto al dueño' : 'Neto para usted'}</th><th>Estado</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td>${fmtM(r.m)}</td><td class="n">${money(r.cobrado)}</td><td class="n">${r.cargo ? '− ' + money(r.cargo) : '—'}</td><td class="n"><b>${money(r.neto)}</b></td>
     <td><span class="pill ${r.rm ? 'p-ok' : r.pend ? 'p-warn' : ''}">${r.rm ? 'Enviado ' + fmtD(r.rm.fecha) : r.pend ? 'Por enviar' : 'Sin cobro'}</span></td>
@@ -314,10 +315,68 @@ function printDoc(kind, cid, m) {
 }
 
 /* ---------- dueño ---------- */
+/* ---------- cuenta para recibir pagos (dueño) ---------- */
+const BANCOS = ['Banco Popular','Oriental','FirstBank','Cooperativa','Otro'];
+const cuentaDe = id => S.cuentas.find(x => x.propietario === id);
+const mask = n => n ? '•••• ' + String(n).slice(-4) : '';
+function cuentaTxt(d, full) {
+  const k = cuentaDe(d.id); if (!k) return '<span class="mut">El dueño no ha indicado dónde recibir sus pagos.</span>';
+  if (k.metodo === 'ATH Móvil') return `ATH Móvil · <b>${esc(k.ath || '—')}</b>${k.titular ? ' · a nombre de ' + esc(k.titular) : ''}`;
+  if (k.metodo === 'Cheque') return `Cheque a nombre de <b>${esc(k.titular || d.nombre)}</b>`;
+  const num = full ? esc(k.numero) : `<span data-mask="${esc(k.numero)}">${esc(mask(k.numero))}</span> <button type="button" class="link small" data-reveal>Ver</button>`;
+  return `${esc(k.banco || '—')}${k.tipo ? ' · ' + esc(k.tipo) : ''} · cuenta <b>${num}</b>${k.ruta ? ' · ruta ' + esc(k.ruta) : ''}${k.titular ? ' · a nombre de ' + esc(k.titular) : ''}`;
+}
+function cuentaForm(d) {
+  const k = cuentaDe(d.id) || {metodo:'Depósito directo'}, otro = k.banco && !BANCOS.includes(k.banco);
+  const o = (list, v) => list.map(x => `<option${x === v ? ' selected' : ''}>${x}</option>`).join('');
+  return `<form class="stack-v" data-cpform="${d.id}">
+   <div class="g2">
+    <div><label>¿Cómo quiere recibir sus pagos?</label><select name="metodo">${o(['Depósito directo','ATH Móvil','Cheque'], k.metodo)}</select></div>
+    <div><label>A nombre de</label><input name="titular" value="${esc(k.titular || '')}" placeholder="Nombre en la cuenta"></div>
+    <div data-cp="dep"><label>Banco o cooperativa</label><select name="banco">${o(BANCOS, otro ? 'Otro' : k.banco || 'Banco Popular')}</select></div>
+    <div data-cp="dep"><label>Nombre del banco o cooperativa (si escogiste Cooperativa u Otro)</label><input name="banco2" value="${esc(otro ? k.banco : '')}" placeholder="Ej. Cooperativa de Arecibo"></div>
+    <div data-cp="dep"><label>Tipo de cuenta</label><select name="tipo">${o(['Cheques','Ahorros'], k.tipo || 'Cheques')}</select></div>
+    <div data-cp="dep"><label>Número de cuenta</label><input name="numero" inputmode="numeric" autocomplete="off" value="${esc(k.numero || '')}"></div>
+    <div data-cp="dep"><label>Número de ruta (routing)</label><input name="ruta" inputmode="numeric" autocomplete="off" value="${esc(k.ruta || '')}"></div>
+    <div data-cp="ath"><label>Teléfono de ATH Móvil</label><input name="ath" inputmode="tel" value="${esc(k.ath || '')}"></div>
+   </div>
+   <div><label>Nota (opcional)</label><input name="nota" value="${esc(k.nota || '')}"></div>
+   <div class="row"><button>Guardar cuenta</button><span class="msg" id="cpm-${d.id}"></span></div>
+   <p class="small mut" style="margin:0">Esta información solo la ve la administración de ${esc(S.cfg.nombre || 'Property Solutions')} para enviarle sus pagos.</p></form>`;
+}
+function syncCp(f) { const m = f.elements.metodo.value; f.querySelectorAll('[data-cp="dep"]').forEach(x => x.hidden = m !== 'Depósito directo'); f.querySelectorAll('[data-cp="ath"]').forEach(x => x.hidden = m !== 'ATH Móvil'); }
+const syncAllCp = () => document.querySelectorAll('[data-cpform]').forEach(syncCp);
+
+/* ---------- historial ---------- */
+const TABN = {contratos:'Contrato', pagos:'Pago de inquilino', exenciones:'Exención de recargo', propietarios:'Dueño', fotos_estado:'Foto de la propiedad', cargos_adm:'Cargo de administración', pagos_adm:'Pago de cargo (dueño)', remesas:'Envío al dueño', cuentas_pago:'Cuenta de banco del dueño', config:'Ajustes', solicitudes:'Solicitud de servicio', documentos:'Documento', avisos_pago:'Aviso de pago', profiles:'Perfil de usuario', aplicaciones:'Solicitud de alquiler'};
+const ACCN = {INSERT:'Creó', UPDATE:'Cambió', DELETE:'Borró'};
+const CAMPN = {nombre:'nombre', email:'correo', telefono:'teléfono', unidad:'unidad', renta:'renta', dia:'día de pago', inicio:'primer mes', fin:'vencimiento', deposito:'depósito', administrada:'tipo de servicio', cobro:'a quién paga', propietario:'dueño', monto:'monto', mes:'mes', fecha:'fecha', metodo:'método', estado:'estado', visita:'visita', nota_admin:'nota', nota:'nota', pdf_nombre:'PDF', rol:'rol', banco:'banco', tipo:'tipo', numero:'número de cuenta', ruta:'ruta', ath:'ATH Móvil', titular:'a nombre de', instr_pago:'cómo paga', horario:'horario', instr:'formas de pago', etapa:'etapa', inquilino:'inquilino', usuario:'usuario', codigo:'código', cobrado:'cobrado', cargo:'cargo', categoria:'categoría', urgencia:'urgencia', descripcion:'descripción'};
+function histVal(v) { if (v === null || v === undefined || v === '') return '—'; if (typeof v === 'boolean') return v ? 'sí' : 'no'; if (typeof v === 'object') return '…'; const t = String(v); return /^[0-9a-f-]{36}$/.test(t) ? '…' : t.length > 60 ? t.slice(0, 57) + '…' : t; }
+function histDet(h) {
+  const c = h.cambios || {}, ks = Object.keys(c).filter(k => CAMPN[k] && !['id','codigo','usuario','inquilino','propietario','contrato'].includes(k) || (h.accion === 'UPDATE' && CAMPN[k]));
+  if (h.accion !== 'UPDATE') { const n = c.nombre || c.unidad || c.categoria || c.nombre_archivo || ''; return esc(n || (c.monto ? money(c.monto) : '')); }
+  return ks.map(k => Array.isArray(c[k]) ? `${CAMPN[k]}: ${esc(histVal(c[k][0]))} → <b>${esc(histVal(c[k][1]))}</b>` : `${CAMPN[k]}: <b>${esc(histVal(c[k]))}</b>`).join(' · ') || '—';
+}
+function histRef(h) {
+  const id = h.registro, c = S.contratos.find(x => x.id === id) || S.contratos.find(x => x.id === (h.cambios || {}).contrato) || S.contratos.find(x => x.id === ((h.cambios || {}).contrato || [])[1]);
+  const d = S.duenos.find(x => x.id === id);
+  return c ? `<button type="button" class="link small" data-con="${c.id}">${esc(c.unidad || c.nombre)}</button>` : d ? esc(d.nombre) : '';
+}
+function renderHist() {
+  const f = $('hFilt').value, admins = new Set(S.profiles.filter(p => p.rol === 'admin').map(p => p.id));
+  const list = S.hist.filter(h => f === 'todos' || (f === 'equipo' ? admins.has(h.usuario) : f === 'clientes' ? h.usuario && !admins.has(h.usuario) : !h.usuario));
+  $('hList').innerHTML = list.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Fecha</th><th>Quién</th><th>Qué hizo</th><th>Detalle</th></tr></thead><tbody>${list.map(h => {
+    const d = new Date(h.created_at);
+    return `<tr><td data-l="Fecha">${d.toLocaleDateString('es-PR', {day:'numeric', month:'short'})} ${d.toLocaleTimeString('es-PR', {hour:'numeric', minute:'2-digit'})}</td><td data-l="Quién">${esc(h.quien || (h.usuario ? 'Usuario' : 'Sistema'))}</td><td data-l="Qué hizo">${ACCN[h.accion] || h.accion} ${esc((TABN[h.tabla] || h.tabla).toLowerCase())} ${histRef(h)}</td><td data-l="Detalle" class="small">${histDet(h)}</td></tr>`; }).join('')}</tbody></table></div>`
+    : '<p class="mut">No hay cambios que mostrar.</p>';
+}
+
 function renderOwner() {
   const mine = S.duenos.filter(d => d.usuario === uid()).map(d => d.id);
   const cons = S.contratos.filter(c => mine.includes(c.propietario));
-  $('ownBox').innerHTML = !cons.length ? '<div class="card mut">Todavía no hay propiedades vinculadas a tu cuenta. Comunícate con la administración.</div>' :
+  const misD = S.duenos.filter(d => d.usuario === uid());
+  const banco = misD.map(d => `<div class="card stack-v"><div class="row between"><h3 style="margin:0">Dónde recibir sus pagos</h3>${cuentaDe(d.id) ? '<span class="pill p-ok">Guardada</span>' : '<span class="pill p-warn">Pendiente</span>'}</div><p class="small" style="margin:0">Indíquenos a qué cuenta, ATH Móvil o a nombre de quién quiere recibir el dinero de la renta.</p>${cuentaForm(d)}</div>`).join('');
+  $('ownBox').innerHTML = banco + (!cons.length ? '<div class="card mut">Todavía no hay propiedades vinculadas a tu cuenta. Comunícate con la administración.</div>' :
     cons.map(c => {
       const t = S.profiles.find(p => p.id === c.inquilino) || {}, sols = S.sols.filter(s => c.inquilino && s.usuario === c.inquilino), app = S.apps.find(a => c.inquilino && a.usuario === c.inquilino), ad = app ? app.datos || {} : {};
       return `<div class="stack-v ownprop"><h2 style="margin:0">${esc(c.unidad)}</h2>
@@ -325,7 +384,8 @@ function renderOwner() {
       ${c.administrada === false ? '' : c.cobro === 'dueno' ? ownerLedger(c) : `${ownerLedger(c)}${payCard(c, c.nombre)}<div class="card"><h3>Estado de cuenta del inquilino</h3><div class="scroll">${ledTable(c)}</div></div>`}
       <div class="card"><h3>Solicitudes de servicio del inquilino</h3><div class="list">${sols.map(s => `<div><div class="row between"><b>${esc(s.categoria)}</b><span class="pill ${s.estado === 'Completada' ? 'p-ok' : s.urgencia === 'Emergencia' ? 'p-bad' : ''}">${esc(s.estado)}</span></div><div class="small mut">${fmtD(s.created_at)} · ${esc(s.urgencia)}${s.lugar ? ' · ' + esc(s.lugar) : ''}</div><div class="small">${esc(s.descripcion)}</div>${s.visita ? `<div class="small"><b>Visita:</b> ${fmtD(s.visita)}</div>` : ''}${s.nota_admin ? `<div class="small"><b>Administración:</b> ${esc(s.nota_admin)}</div>` : ''}${fotos(s.fotos)}</div>`).join('') || '<p class="mut">Sin solicitudes.</p>'}</div></div>
       <div class="card"><h3>Solicitud de alquiler</h3>${app && app.enviada ? `<p class="small" style="margin:0"><span class="pill">${esc(app.estado)}</span> Enviada el ${fmtD(app.enviada)}</p><details><summary class="small">Ver datos de la solicitud</summary><div class="scroll"><table><tbody>${[['Nombre','nombre'],['Teléfono','tel'],['Correo','email'],['Patrono','patrono'],['Puesto','puesto'],['Ingreso mensual','ingreso'],['Ocupantes','ocup'],['Mascotas','mascotas'],['Vehículos','vehic'],['Referencia 1','ref1'],['Referencia 2','ref2']].map(([l, k]) => `<tr><th>${l}</th><td>${esc(k === 'ingreso' && ad[k] ? money(ad[k]) : ad[k] || '—')}</td></tr>`).join('')}</tbody></table></div></details>` : `<p class="mut" style="margin:0">${t.nombre ? 'El inquilino no ha enviado una solicitud por el portal.' : 'El inquilino aún no tiene cuenta en el portal.'}</p>`}</div></div>`;
-    }).join('<hr class="sep">');
+    }).join('<hr class="sep">'));
+  syncAllCp();
 }
 
 /* ---------- administración ---------- */
@@ -336,6 +396,7 @@ const goLink = pid => `<button type="button" class="link" data-sel="${pid}">${es
 let cfgFilled = false;
 
 function renderAdmin() {
+  renderHist();
   const ym = curYM(), cl = clientes();
   const conC = S.contratos.filter(c => c.activo !== false).map(c => ({c, k:calc(c)}));
   const late = conC.filter(x => x.k && x.k.late.length);
@@ -442,8 +503,11 @@ const ownerInvite = d => `Hola ${d.nombre.split(' ')[0]}, te damos la bienvenida
 function renderDuenos() {
   $('duList').innerHTML = S.duenos.length ? S.duenos.map(d => { const cs = S.contratos.filter(c => c.propietario === d.id);
     return `<div><div class="row between"><span><b>${esc(d.nombre)}</b><br><span class="small mut">${esc(d.email || 'sin correo')}${d.telefono ? ' · ' + esc(d.telefono) : ''}</span></span>${d.usuario ? '<span class="pill p-ok">Con cuenta</span>' : `<span class="pill">Código ${esc(d.codigo)}</span>`}</div>
+    <div class="small" style="margin-top:4px"><span class="mut">Recibe pagos:</span> ${cuentaTxt(d)}</div>
+    <details><summary class="small">${cuentaDe(d.id) ? 'Editar cuenta para recibir pagos' : 'Añadir cuenta para recibir pagos'}</summary>${cuentaForm(d)}</details>
     <div class="small" style="margin-top:4px">${cs.length ? cs.map(c => `<button type="button" class="link" data-con="${c.id}">${esc(c.unidad)}</button> ${finPill(c)}`).join(' · ') : '<span class="mut">Sin propiedades asignadas. Asígnalo en un contrato.</span>'}</div>
     <div class="row" style="margin-top:6px">${d.usuario ? '' : `<button type="button" class="ghost small" data-duinv="${d.id}">Copiar invitación</button>`}<button type="button" class="ghost small" data-duedit="${d.id}">Editar</button><button type="button" class="ghost small" data-dudel="${d.id}">Borrar</button></div></div>`; }).join('') : '<p class="mut">Aún no has registrado dueños.</p>';
+  syncAllCp();
 }
 
 function reqAdmin(s) {
@@ -577,6 +641,9 @@ $('fAviso').addEventListener('submit', async e => {
   }, 'Aviso enviado.');
   if (ok) $('fAviso').reset(); b.disabled = false;
 });
+document.addEventListener('change', e => { if (e.target.name === 'metodo' && e.target.form && e.target.form.dataset.cpform) syncCp(e.target.form); });
+$('hFilt').addEventListener('change', renderHist);
+document.addEventListener('click', e => { const b = e.target.closest('[data-reveal]'); if (!b) return; const m = b.previousElementSibling; if (b.textContent === 'Ver') { m.dataset.short = m.textContent; m.textContent = m.dataset.mask; b.textContent = 'Ocultar'; } else { m.textContent = m.dataset.short; b.textContent = 'Ver'; } });
 document.addEventListener('change', e => {
   const k = e.target.dataset && e.target.dataset.up; if (!k) return;
   const f = e.target.files[0]; if (!f) return;
@@ -644,6 +711,13 @@ $('tDetail').addEventListener('click', e => {
 const genCode = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let code = ''; for (const b of crypto.getRandomValues(new Uint8Array(8))) code += A[b % A.length]; return code; };
 document.addEventListener('submit', async e => {
   const f = e.target;
+  if (f.dataset && f.dataset.cpform) { e.preventDefault(); const g = n => f.elements[n].value.trim(), m = g('metodo'), b = g('banco');
+    const row = {propietario:f.dataset.cpform, metodo:m, titular:g('titular'), nota:g('nota'), updated_at:new Date().toISOString(),
+      banco:m === 'Depósito directo' ? (['Cooperativa','Otro'].includes(b) ? g('banco2') || b : b) : '', tipo:m === 'Depósito directo' ? g('tipo') : '',
+      numero:m === 'Depósito directo' ? g('numero').replace(/\s/g, '') : '', ruta:m === 'Depósito directo' ? g('ruta').replace(/\s/g, '') : '', ath:m === 'ATH Móvil' ? g('ath') : ''};
+    if (m === 'Depósito directo' && !row.numero) { say('cpm-' + row.propietario, 'Escribe el número de cuenta.', 1); return; }
+    if (m === 'ATH Móvil' && !row.ath) { say('cpm-' + row.propietario, 'Escribe el teléfono de ATH Móvil.', 1); return; }
+    run('cpm-' + row.propietario, () => sb.from('cuentas_pago').upsert(row), 'Cuenta guardada.'); return; }
   if (f.id === 'fPago') { e.preventDefault(); const cid = f.dataset.cid; $('conDetail').dataset.id = '';
     run('pMsg', () => sb.from('pagos').insert({contrato:cid, mes:$('pMes').value + '-01', monto:+$('pMon').value, fecha:$('pFec').value, metodo:$('pMet').value}), 'Pago registrado.'); }
   if (f.id === 'fK') { e.preventDefault();

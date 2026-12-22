@@ -1,0 +1,3 @@
+-- Cuenta del dueño para recibir pagos (solo administración y el propio dueño la ven)
+-- e historial de cambios (quién hizo qué). Aplicado en producción como
+-- migraciones "cuentas_pago_duenos" e "historial_de_cambios".
