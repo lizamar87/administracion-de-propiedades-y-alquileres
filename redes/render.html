@@ -58,6 +58,12 @@ const sv=k=>`<svg viewBox="0 0 24 24">${I[k]}</svg>`;
 const logo=`<div class="logo"><div class="s">Lizamar Rivera</div><div class="r"><i></i>REAL ESTATE<i></i></div><div class="lic"><i></i>C18846<i></i></div></div>`;
 const foot=`<div class="foot"><span>${sv('phone')}787-530-7414</span><b></b><span>${sv('phone')}787-671-7343</span><b></b><span>${sv('mail')}info@propertysolutionspr.net</span><b></b><span>${sv('web')}www.LizamarRealEstate.com</span></div>`;
 const rule=(t,sz=70)=>`<div class="rule" style="margin:6px 0"><i></i><span class="t gold" style="font-size:${sz}px">${t}</span><i></i></div>`;
+// Historias de Property Solutions (1080x1920). Arriba y abajo queda libre para los botones de Instagram y el sticker de enlace.
+const hist=(t,g,sz,lead,items,cta)=>`<div class="p" style="height:1920px;padding-top:250px"><img src="../app/logo.png" style="width:440px"><main style="padding-bottom:330px">
+ <div class="t" style="font-size:${sz}px">${t}</div>${rule(g,sz)}
+ <div class="lead" style="font-size:36px;margin-top:22px">${lead}</div>
+ <div style="width:860px;margin-top:46px;display:grid;gap:18px">${items.map(([k,x])=>`<div class="card" style="display:flex;align-items:center;gap:30px;padding:22px 32px;font-size:32px">${ic(k)}<span>${x}</span></div>`).join('')}</div>
+ <div class="t gold" style="font-size:38px;letter-spacing:4px;margin-top:50px">${cta}</div></main></div>`;
 const D={
 '01-feliz-ano':`<div class="p">${logo}<main>
  <div class="t" style="font-size:132px;margin-top:54px">Feliz</div>${rule('2027',120)}
@@ -117,7 +123,10 @@ const D={
  <div class="t" style="font-size:112px;margin-top:20px">¿Compras,<br>vendes o</div>${rule('alquilas?',112)}
  <div class="lead" style="font-size:36px;margin-top:30px">Déjanos tus datos en un minuto<br>y te contactamos.</div>
  <div style="display:flex;gap:60px;margin-top:60px">${[['pin','Qué buscas'],['phone','Tus datos'],['key','Te contactamos']].map(([k,t])=>`<div style="text-align:center;font-size:26px;width:220px">${ic(k,'margin:0 auto 18px;width:110px;height:110px')}${t}</div>`).join('')}</div>
- <div class="t gold" style="font-size:40px;letter-spacing:5px;margin-top:80px">Pide tu cita aquí</div></main></div>`
+ <div class="t gold" style="font-size:40px;letter-spacing:5px;margin-top:80px">Pide tu cita aquí</div></main></div>`,
+'ps-historia-cita':hist('¿Tienes una<br>pregunta?','Escríbenos',96,'Déjanos tus datos en un minuto<br>y te contactamos.',[['house','Quiero alquilar'],['key','Quiero comprar o vender'],['tool','Ya soy inquilino']],'Pide tu cita aquí'),
+'ps-historia-inquilinos':hist('¿Algo se dañó<br>en tu','apartamento?',92,'Repórtalo desde tu celular,<br>a cualquier hora.',[['cam','Envía fotos del problema'],['tool','Sigue el estado de tu solicitud'],['money','Revisa tus pagos y documentos']],'Entra a tu portal aquí'),
+'ps-historia-duenos':hist('¿Sin tiempo para<br>administrar','tu propiedad?',88,'Nosotros nos encargamos.',[['key','Búsqueda y selección de inquilinos'],['money','Cobro de renta y contratos'],['tool','Mantenimiento y reparaciones'],['house','Alquiler largo o Airbnb']],'Conoce los servicios aquí')
 };
 window.show=k=>{document.getElementById('root').innerHTML=D[k]};
 window.KEYS=Object.keys(D);
