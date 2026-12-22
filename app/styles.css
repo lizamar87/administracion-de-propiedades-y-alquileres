@@ -132,3 +132,4 @@ details summary{cursor:pointer;margin:8px 0;color:var(--mut)}
 .tipo-pick input:checked+span{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 .tipo-pick input:focus-visible+span{outline:2px solid var(--gold);outline-offset:2px}
 @media (max-width:640px){.tipo-pick{grid-template-columns:1fr}}
+.house-photo{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;margin-top:18px;border:1px solid var(--line)}

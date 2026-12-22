@@ -34,58 +34,7 @@
    <div><label for="lPass">Contraseña</label><input id="lPass" type="password" autocomplete="current-password" required></div>
    <div class="row"><button class="acc">Entrar</button><button type="button" class="link" id="forgot">Olvidé mi contraseña</button></div>
    <p class="msg" id="lMsg"></p>
-   <svg class="house" viewBox="0 0 400 220" aria-hidden="true" fill="none" stroke-linejoin="round" stroke-linecap="round">
- <defs>
-  <linearGradient id="psCielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3e9d6"/><stop offset="1" stop-color="#fbf8f2"/></linearGradient>
-  <linearGradient id="psMar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfcfae"/><stop offset="1" stop-color="#efe5d2"/></linearGradient>
-  <clipPath id="psMarco"><rect x="20" y="8" width="360" height="200" rx="2"/></clipPath>
-  <path id="psHoja" d="M0 0 C10 -7 26 -8 38 -2 C26 -3 12 0 0 0 Z"/>
- </defs>
- <g clip-path="url(#psMarco)">
-  <rect x="20" y="8" width="360" height="200" fill="url(#psCielo)"/>
-  <circle cx="252" cy="104" r="34" fill="#ecdcb9"/>
-  <rect x="20" y="126" width="360" height="40" fill="url(#psMar)"/>
-  <path d="M20 126 H380" stroke="#b8975a" stroke-width=".8"/>
-  <path d="M222 136 h34 M270 141 h46 M236 148 h22 M290 153 h40 M40 140 h20" stroke="#fbf8f2" stroke-width="1.2"/>
-  <path d="M20 164 C130 158 270 158 380 164 V208 H20 Z" fill="#f2e9d9"/>
-  <path d="M20 164 C130 158 270 158 380 164" stroke="#d9c6a0" stroke-width=".8"/>
-  <!-- edificio -->
-  <rect x="112" y="40" width="82" height="124" fill="#fffdf9" stroke="#151515" stroke-width="1.1"/>
-  <path d="M106 40 H200" stroke="#151515" stroke-width="1.6"/>
-  <g fill="#e6d6b6">
-   <rect x="120" y="47" width="66" height="12"/><rect x="120" y="69" width="66" height="12"/><rect x="120" y="91" width="66" height="12"/><rect x="120" y="113" width="66" height="12"/><rect x="120" y="135" width="66" height="12"/>
-  </g>
-  <g stroke="#fffdf9" stroke-width="1.2"><path d="M142 47 V59 M164 47 V59 M142 69 V81 M164 69 V81 M142 91 V103 M164 91 V103 M142 113 V125 M164 113 V125 M142 135 V147 M164 135 V147"/></g>
-  <g stroke="#151515" stroke-width=".9"><path d="M116 62 H190 M116 84 H190 M116 106 H190 M116 128 H190 M116 150 H190"/></g>
-  <g stroke="#b8975a" stroke-width=".7"><path d="M116 59 V62 M190 59 V62 M116 81 V84 M190 81 V84 M116 103 V106 M190 103 V106 M116 125 V128 M190 125 V128 M116 147 V150 M190 147 V150"/></g>
-  <path d="M144 164 V154 H162 V164" fill="#151515"/>
-  <!-- casa -->
-  <path d="M206 126 L238 108 L270 126" fill="#fffdf9" stroke="#151515" stroke-width="1.1"/>
-  <path d="M211 123 V164 H265 V123" fill="#fffdf9" stroke="#151515" stroke-width="1.1"/>
-  <rect x="218" y="134" width="14" height="12" fill="#e6d6b6" stroke="#151515" stroke-width=".8"/>
-  <path d="M244 164 V140 H257 V164" fill="#b8975a"/>
-  <circle cx="254" cy="153" r=".9" fill="#151515"/>
-  <path d="M200 164 H276" stroke="#151515" stroke-width="1.1"/>
-  <!-- palma izquierda -->
-  <path d="M74 166 C74 140 78 112 86 88" stroke="#86683a" stroke-width="2"/>
-  <g fill="#b8975a" transform="translate(86 88)">
-   <use href="#psHoja" transform="rotate(-160) scale(1.1)"/><use href="#psHoja" transform="rotate(-125) scale(.95)"/><use href="#psHoja" transform="rotate(-90) scale(.7)"/>
-   <use href="#psHoja" transform="rotate(-40) scale(1)"/><use href="#psHoja" transform="rotate(-10) scale(1.15)"/><use href="#psHoja" transform="rotate(25) scale(.95)"/><use href="#psHoja" transform="rotate(150) scale(.9)"/>
-  </g>
-  <!-- palma derecha -->
-  <path d="M322 166 C320 146 314 126 304 106" stroke="#86683a" stroke-width="2"/>
-  <g fill="#b8975a" transform="translate(304 106)">
-   <use href="#psHoja" transform="rotate(-170) scale(1)"/><use href="#psHoja" transform="rotate(-140) scale(1.05)"/><use href="#psHoja" transform="rotate(-100) scale(.7)"/>
-   <use href="#psHoja" transform="rotate(-50) scale(.95)"/><use href="#psHoja" transform="rotate(-15) scale(1.1)"/><use href="#psHoja" transform="rotate(20) scale(.9)"/><use href="#psHoja" transform="rotate(160) scale(.85)"/>
-  </g>
-  <path d="M340 166 C339 152 336 140 330 128" stroke="#86683a" stroke-width="1.5"/>
-  <g fill="#c9ac74" transform="translate(330 128)">
-   <use href="#psHoja" transform="rotate(-160) scale(.7)"/><use href="#psHoja" transform="rotate(-120) scale(.65)"/><use href="#psHoja" transform="rotate(-40) scale(.7)"/><use href="#psHoja" transform="rotate(-5) scale(.75)"/><use href="#psHoja" transform="rotate(30) scale(.6)"/>
-  </g>
-  <path d="M60 184 C140 178 270 178 344 186" stroke="#d9c6a0" stroke-width=".8"/>
- </g>
- <rect x="20" y="8" width="360" height="200" rx="2" stroke="#e6d8bd" stroke-width="1"/>
-</svg>
+   <img class="house-photo" src="casa.jpg" alt="Casa moderna con palmas al atardecer" width="1200" height="675" loading="lazy">
   </form>
   <form class="card stack-v" id="fReg">
    <h2>Crear cuenta / Registrarse</h2>
