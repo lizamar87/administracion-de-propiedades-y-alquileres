@@ -103,7 +103,21 @@ const D={
  <div style="display:grid;grid-template-columns:1fr 1fr;gap:22px;width:100%;margin-top:44px">
  ${[['pin','Pueblo o zona'],['money','Presupuesto'],['bed','Cuartos'],['key','Compra o alquiler']].map(([k,t])=>`<div class="card" style="display:flex;align-items:center;gap:24px;padding:30px 28px">${ic(k)}<span class="t" style="font-size:32px;letter-spacing:2px;text-align:left">${t}</span></div>`).join('')}
  </div>
- <div class="t gold" style="font-size:36px;letter-spacing:5px;margin-top:46px">Escríbeme hoy</div></main>${foot}</div>`
+ <div class="t gold" style="font-size:36px;letter-spacing:5px;margin-top:46px">Escríbeme hoy</div></main>${foot}</div>`,
+'lanzamiento-post':`<div class="p">${logo}<main>
+ <div class="lead" style="letter-spacing:8px;text-transform:uppercase;font-size:24px;margin-top:20px">Estrenamos plataforma</div>
+ <div class="t" style="font-size:104px;margin-top:18px">Tu próximo paso,</div>${rule('en un minuto',72)}
+ <div class="lead" style="margin-top:12px">Ahora es más fácil trabajar con nosotros.</div>
+ <div style="width:100%;margin-top:40px;display:grid;gap:18px">
+ ${[['key','¿Buscas propiedad?','Déjanos tus datos y te contactamos.'],['tool','¿Eres inquilino?','Reparaciones, pagos y documentos en línea.'],['house','¿Eres dueño?','La información de tu propiedad en un solo lugar.']].map(([k,t,d])=>`<div class="card" style="display:flex;align-items:center;gap:30px;padding:28px 34px">${ic(k)}<div><div class="t" style="font-size:34px;letter-spacing:2px;text-align:left">${t}</div><div style="font-size:26px;margin-top:10px;letter-spacing:.4px">${d}</div></div></div>`).join('')}
+ </div>
+ <div class="t gold" style="font-size:36px;letter-spacing:5px;margin-top:42px">Enlace en la bio</div></main>${foot}</div>`,
+'lanzamiento-historia':`<div class="p" style="height:1920px;padding-top:270px">${logo}<main style="padding-bottom:330px">
+ <div class="lead" style="letter-spacing:8px;text-transform:uppercase;font-size:26px;margin:0">Nuevo</div>
+ <div class="t" style="font-size:112px;margin-top:20px">¿Compras,<br>vendes o</div>${rule('alquilas?',112)}
+ <div class="lead" style="font-size:36px;margin-top:30px">Déjanos tus datos en un minuto<br>y te contactamos.</div>
+ <div style="display:flex;gap:60px;margin-top:60px">${[['pin','Qué buscas'],['phone','Tus datos'],['key','Te contactamos']].map(([k,t])=>`<div style="text-align:center;font-size:26px;width:220px">${ic(k,'margin:0 auto 18px;width:110px;height:110px')}${t}</div>`).join('')}</div>
+ <div class="t gold" style="font-size:40px;letter-spacing:5px;margin-top:80px">Pide tu cita aquí</div></main></div>`
 };
 window.show=k=>{document.getElementById('root').innerHTML=D[k]};
 window.KEYS=Object.keys(D);

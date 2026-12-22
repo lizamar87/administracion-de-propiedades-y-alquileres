@@ -58,14 +58,14 @@ end $$;
 revoke execute on function public.enviar_prospecto(jsonb) from public;
 grant execute on function public.enviar_prospecto(jsonb) to anon, authenticated;
 
--- Aviso por email a la administración al recibir una solicitud (función "avisos").
+-- Aviso por email a la administración al recibir una solicitud (función "clientes-nuevos").
 -- Si el aviso falla, la solicitud queda guardada igual.
 create or replace function public.avisar_prospecto() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   begin
     perform net.http_post(
-      url := 'https://plunrwergetdiwyoviap.supabase.co/functions/v1/avisos?prospecto=' || new.id,
+      url := 'https://plunrwergetdiwyoviap.supabase.co/functions/v1/clientes-nuevos?id=' || new.id,
       headers := jsonb_build_object('Content-Type','application/json','x-cron-token',(select token from private.cron)),
       body := '{}'::jsonb, timeout_milliseconds := 30000);
   exception when others then
