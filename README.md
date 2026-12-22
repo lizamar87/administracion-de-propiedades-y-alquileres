@@ -7,6 +7,7 @@ Portal web para inquilinos y administración de **Property Solutions**, más el 
 | Carpeta | Contenido |
 |---|---|
 | `app/` | El portal: inicio de sesión y registro, solicitudes de servicio, pagos con recordatorios y recargos por atraso, subida de documentos, solicitud de alquiler y panel de administración. HTML, CSS y JavaScript sin paso de compilación. |
+| `app/cita.html` | Formulario público para clientes nuevos (`/cita`), sin cuenta. Las solicitudes llegan a *Clientes nuevos* en el portal y por email. Necesita la migración `2026-12-22-clientes-nuevos.sql` y la función `avisos` actualizada. |
 | `supabase/schema.sql` | Base de datos de Supabase: tablas, permisos por usuario (cada cliente ve solo lo suyo) y almacén privado de documentos. |
 | `docs/LEEME-instalacion.md` | Guía paso a paso para instalar el portal (Supabase + Netlify). |
 | `redes/` | Calendario de contenido de enero 2027 para Facebook e Instagram: textos (`posts.js`), diseños de las imágenes (`render.html`), imágenes listas (`img/`) y la página del calendario (`index.html`, generada desde `page.tpl`). |

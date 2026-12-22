@@ -276,12 +276,23 @@
  <div class="stack-v">
   <div class="kpis" id="kpis"></div>
   <div class="grid">
+   <div class="card"><h3>Clientes nuevos</h3><div id="newList" class="list"></div></div>
    <div class="card"><h3>Pagos atrasados</h3><div id="lateList" class="list"></div></div>
    <div class="card"><h3>Solicitudes de servicio abiertas</h3><div id="openReqs" class="list"></div></div>
    <div class="card"><h3>Pendiente de revisar</h3><div id="pendList" class="list"></div></div>
    <div class="card"><h3>Contratos por vencer</h3><div id="venceList" class="list"></div></div>
    <div class="card"><h3>Cuentas con dueños</h3><div id="duePend" class="list"></div></div>
   </div>
+ </div>
+</section>
+
+<!-- ========== ADMIN: CLIENTES NUEVOS (formulario cita.html) ========== -->
+<section class="view" id="v-nuevos" hidden>
+ <div class="card">
+  <div class="row between"><h2 style="margin:0">Clientes nuevos</h2>
+   <select id="prFilt" aria-label="Filtrar" style="width:auto"><option value="abiertos">Abiertos</option><option value="todos">Todos</option><option>Nuevo</option><option>Contactado</option><option>Cita coordinada</option><option>Cerrado</option></select></div>
+  <div class="row" style="margin-top:12px"><button type="button" class="ghost" id="prCopy">Copiar enlace del formulario</button><span class="msg" id="prMsg"></span></div>
+  <div id="prList" class="list" style="margin-top:12px"></div>
  </div>
 </section>
 

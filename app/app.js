@@ -9,6 +9,7 @@ const dstr = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.ge
 const pd = s => { const [a, b, c] = String(s).slice(0, 10).split('-').map(Number); return new Date(a, (b || 1) - 1, c || 1); };
 const fmtD = s => s ? pd(s).toLocaleDateString('es-PR', {day:'numeric', month:'short', year:'numeric'}) : '';
 const MES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const fmtTs = s => new Date(s).toLocaleString('es-PR', {day:'numeric', month:'short', hour:'numeric', minute:'2-digit'});
 const fmtM = m => { const [a, b] = m.split('-').map(Number); return MES[b - 1] + ' ' + a; };
 const curYM = () => { const d = today(); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
 const val = id => $(id).value.trim();
@@ -41,7 +42,7 @@ const C = window.PORTAL_CONFIG || {};
 const configured = C.SUPABASE_URL && !/PEGA-AQUI/.test(C.SUPABASE_URL) && C.SUPABASE_ANON_KEY && !/PEGA-AQUI/.test(C.SUPABASE_ANON_KEY);
 const sb = configured && window.supabase ? window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY) : null;
 
-const S = {session:null, prof:null, cfg:{}, contratos:[], pagos:[], exen:[], avisos:[], sols:[], docs:[], apps:[], profiles:[], duenos:[], fotosE:[], cargos:[], pagosAdm:[], remesas:[], cuentas:[], hist:[], ready:false, recovery:false};
+const S = {session:null, prof:null, cfg:{}, contratos:[], pagos:[], exen:[], avisos:[], sols:[], docs:[], apps:[], profiles:[], duenos:[], fotosE:[], cargos:[], pagosAdm:[], remesas:[], cuentas:[], hist:[], pros:[], ready:false, recovery:false};
 let sel = null;
 const uid = () => S.session && S.session.user.id;
 const isAdmin = () => S.prof && S.prof.rol === 'admin';
@@ -50,17 +51,17 @@ const isOwner = () => !isAdmin() && S.duenos.some(d => d.usuario === uid());
 async function load() {
   if (!sb || !S.session) { S.ready = true; render(); return; }
   const q = t => sb.from(t).select('*');
-  const [p, cfg, con, pag, ex, av, so, doc, ap, prs, du, fe, ca, pa, rm, cp, hi] = await Promise.all([
+  const [p, cfg, con, pag, ex, av, so, doc, ap, prs, du, fe, ca, pa, rm, cp, hi, pr] = await Promise.all([
     sb.from('profiles').select('*').eq('id', uid()).maybeSingle(),
     sb.from('config').select('*').eq('id', 1).maybeSingle(),
     q('contratos').order('nombre'), q('pagos').order('fecha', {ascending:false}), q('exenciones'),
     q('avisos_pago').order('created_at', {ascending:false}), q('solicitudes').order('created_at', {ascending:false}),
     q('documentos').order('created_at', {ascending:false}), q('aplicaciones'),
-    q('profiles').order('nombre'), q('propietarios').order('nombre'), q('fotos_estado').order('created_at'), q('cargos_adm'), q('pagos_adm'), q('remesas'), q('cuentas_pago'), q('historial').order('id', {ascending:false}).limit(400)]);
+    q('profiles').order('nombre'), q('propietarios').order('nombre'), q('fotos_estado').order('created_at'), q('cargos_adm'), q('pagos_adm'), q('remesas'), q('cuentas_pago'), q('historial').order('id', {ascending:false}).limit(400), q('prospectos').order('created_at', {ascending:false}).limit(300)]);
   const firstErr = [p, cfg, con, pag, ex, av, so, doc, ap, prs, du, fe, ca, pa, rm, cp].find(r => r.error);
   if (firstErr) $('foot').textContent = errText(firstErr.error);
   S.prof = p.data; S.cfg = cfg.data || {}; S.contratos = con.data || []; S.pagos = pag.data || []; S.exen = ex.data || [];
-  S.avisos = av.data || []; S.sols = so.data || []; S.docs = doc.data || []; S.apps = ap.data || []; S.profiles = prs.data || []; S.duenos = du.data || []; S.fotosE = fe.data || []; S.cargos = ca.data || []; S.pagosAdm = pa.data || []; S.remesas = rm.data || []; S.cuentas = cp.data || []; S.hist = hi.data || [];
+  S.avisos = av.data || []; S.sols = so.data || []; S.docs = doc.data || []; S.apps = ap.data || []; S.profiles = prs.data || []; S.duenos = du.data || []; S.fotosE = fe.data || []; S.cargos = ca.data || []; S.pagosAdm = pa.data || []; S.remesas = rm.data || []; S.cuentas = cp.data || []; S.hist = hi.data || []; S.pros = pr.data || [];
   S.ready = true;
   render();
 }
@@ -130,7 +131,7 @@ function ledTable(c, admin) {
 
 /* ================= navegación ================= */
 const TT = [['inicio','Inicio'],['contrato','Mi contrato'],['servicio','Solicitar servicio'],['pagos','Pagos'],['documentos','Documentos']];
-const TA = [['panel','Panel'],['contratos','Contratos'],['duenos','Dueños'],['clientes','Clientes'],['solicitudes','Solicitudes'],['historial','Historial'],['ajustes','Ajustes']];
+const TA = [['panel','Panel'],['nuevos','Clientes nuevos'],['contratos','Contratos'],['duenos','Dueños'],['clientes','Clientes'],['solicitudes','Solicitudes'],['historial','Historial'],['ajustes','Ajustes']];
 const TO = [['propiedades','Mis propiedades']];
 function tabs() {
   if (S.recovery) return [['clave','Nueva contraseña']];
@@ -348,7 +349,7 @@ function syncCp(f) { const m = f.elements.metodo.value; f.querySelectorAll('[dat
 const syncAllCp = () => document.querySelectorAll('[data-cpform]').forEach(syncCp);
 
 /* ---------- historial ---------- */
-const TABN = {contratos:'Contrato', pagos:'Pago de inquilino', exenciones:'Exención de recargo', propietarios:'Dueño', fotos_estado:'Foto de la propiedad', cargos_adm:'Cargo de administración', pagos_adm:'Pago de cargo (dueño)', remesas:'Envío al dueño', cuentas_pago:'Cuenta de banco del dueño', config:'Ajustes', solicitudes:'Solicitud de servicio', documentos:'Documento', avisos_pago:'Aviso de pago', profiles:'Perfil de usuario', aplicaciones:'Solicitud de alquiler'};
+const TABN = {prospectos:'Cliente nuevo', contratos:'Contrato', pagos:'Pago de inquilino', exenciones:'Exención de recargo', propietarios:'Dueño', fotos_estado:'Foto de la propiedad', cargos_adm:'Cargo de administración', pagos_adm:'Pago de cargo (dueño)', remesas:'Envío al dueño', cuentas_pago:'Cuenta de banco del dueño', config:'Ajustes', solicitudes:'Solicitud de servicio', documentos:'Documento', avisos_pago:'Aviso de pago', profiles:'Perfil de usuario', aplicaciones:'Solicitud de alquiler'};
 const ACCN = {INSERT:'Creó', UPDATE:'Cambió', DELETE:'Borró'};
 const CAMPN = {nombre:'nombre', email:'correo', telefono:'teléfono', unidad:'unidad', renta:'renta', dia:'día de pago', inicio:'primer mes', fin:'vencimiento', deposito:'depósito', administrada:'tipo de servicio', cobro:'a quién paga', propietario:'dueño', monto:'monto', mes:'mes', fecha:'fecha', metodo:'método', estado:'estado', visita:'visita', nota_admin:'nota', nota:'nota', pdf_nombre:'PDF', llaves_entregadas:'llaves entregadas', llaves_devueltas:'llaves devueltas', llaves_detalle:'detalle de llaves', rol:'rol', banco:'banco', tipo:'tipo', numero:'número de cuenta', ruta:'ruta', ath:'ATH Móvil', titular:'a nombre de', instr_pago:'cómo paga', horario:'horario', instr:'formas de pago', etapa:'etapa', inquilino:'inquilino', usuario:'usuario', codigo:'código', cobrado:'cobrado', cargo:'cargo', categoria:'categoría', urgencia:'urgencia', descripcion:'descripción'};
 function histVal(v) { if (v === null || v === undefined || v === '') return '—'; if (typeof v === 'boolean') return v ? 'sí' : 'no'; if (typeof v === 'object') return '…'; const t = String(v); return /^[0-9a-f-]{36}$/.test(t) ? '…' : t.length > 60 ? t.slice(0, 57) + '…' : t; }
@@ -395,8 +396,26 @@ const nombreDe = pid => (S.profiles.find(p => p.id === pid) || {}).nombre || 'Cl
 const goLink = pid => `<button type="button" class="link" data-sel="${pid}">${esc(nombreDe(pid))}</button>`;
 let cfgFilled = false;
 
+const STP = ['Nuevo','Contactado','Cita coordinada','Cerrado'];
+const TIPOP = {Alquilar:'Quiere alquilar', Comprar:'Quiere comprar', Vender:'Quiere vender', Inquilino:'Ya es inquilino'};
+const telP = t => t.replace(/^(\d{3})(\d{3})(\d{4})$/, '$1-$2-$3');
+function renderNuevos() {
+  const f = $('prFilt').value, nuevos = S.pros.filter(x => x.estado === 'Nuevo');
+  $('newList').innerHTML = nuevos.length ? nuevos.slice(0, 8).map(x => `<div><a href="#nuevos"><b>${esc(x.nombre)}</b></a><div class="small mut">${TIPOP[x.tipo]} · ${esc(telP(x.telefono))} · ${fmtTs(x.created_at)}</div></div>`).join('') : '<p class="mut">No hay clientes nuevos por contactar.</p>';
+  if ($('prList').contains(document.activeElement)) return;
+  const list = S.pros.filter(x => f === 'todos' || (f === 'abiertos' ? x.estado !== 'Cerrado' : x.estado === f));
+  $('prList').innerHTML = list.length ? list.map(x => {
+    const det = [['Propiedad', x.propiedad], ['Área', x.pueblo], ['Presupuesto', x.presupuesto], ['Para cuándo', x.cuando], ['Disponible', [x.dias, x.horas].filter(Boolean).join(' · ')], ['Mensaje', x.mensaje]].filter(d => d[1]);
+    return `<div><div class="row between"><span><b>${esc(x.nombre)}</b> <span class="pill ${x.estado === 'Nuevo' ? 'p-warn' : x.estado === 'Cita coordinada' ? 'p-ok' : ''}">${esc(x.estado)}</span></span><span class="small mut">${fmtTs(x.created_at)}</span></div>
+    <div class="small">${TIPOP[x.tipo]} · prefiere ${x.contacto === 'WhatsApp' ? 'WhatsApp' : x.contacto.toLowerCase()}${x.email ? ` · <a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : ''}</div>
+    ${det.map(([l, v]) => `<div class="small"><span class="mut">${l}:</span> ${esc(v)}</div>`).join('')}
+    <div class="row" style="margin-top:8px"><a class="btn" href="tel:+1${esc(x.telefono)}">${esc(telP(x.telefono))}</a><a class="btn ghost" href="sms:+1${esc(x.telefono)}">Texto</a><a class="btn ghost" href="https://wa.me/1${esc(x.telefono)}" target="_blank" rel="noopener">WhatsApp</a></div>
+    <div class="g2" style="margin-top:8px"><div><label for="ps-${x.id}">Estado</label><select id="ps-${x.id}">${STP.map(s => `<option${s === x.estado ? ' selected' : ''}>${s}</option>`).join('')}</select></div>
+    <div><label for="pn-${x.id}">Nota interna</label><input id="pn-${x.id}" value="${esc(x.nota)}"></div></div>
+    <div class="row" style="margin-top:8px"><button type="button" data-prsave="${x.id}">Guardar</button><button type="button" class="ghost" data-prdel="${x.id}">Borrar</button><span class="msg small" id="pm-${x.id}"></span></div></div>`; }).join('') : '<p class="mut">Nada que mostrar.</p>';
+}
 function renderAdmin() {
-  renderHist();
+  renderHist(); renderNuevos();
   const ym = curYM(), cl = clientes();
   const conC = S.contratos.filter(c => c.activo !== false).map(c => ({c, k:calc(c)}));
   const late = conC.filter(x => x.k && x.k.late.length);
@@ -671,7 +690,7 @@ const copy = async (text, msgId) => { try { await navigator.clipboard.writeText(
 const inviteMsg = c => `Hola ${c.nombre.split(' ')[0]}, te damos la bienvenida al portal de ${S.cfg.nombre || 'la administración'}: ${location.origin + location.pathname}\nPulsa "Crear cuenta" y escribe este código de invitación: ${c.codigo}\nAllí podrás solicitar servicios, ver tus pagos y subir documentos.`;
 
 document.addEventListener('click', async e => {
-  const d = e.target.closest('[data-print],[data-oapay],[data-oadel],[data-rmsend],[data-rmdel],[data-file],[data-sel],[data-con],[data-delfoto],[data-duinv],[data-duedit],[data-dudel],[data-deldoc],[data-exento],[data-delpago],[data-avok],[data-avno],[data-rsave],[data-dok],[data-dno],[data-copyinv],[data-delcon]');
+  const d = e.target.closest('[data-prsave],[data-prdel],[data-print],[data-oapay],[data-oadel],[data-rmsend],[data-rmdel],[data-file],[data-sel],[data-con],[data-delfoto],[data-duinv],[data-duedit],[data-dudel],[data-deldoc],[data-exento],[data-delpago],[data-avok],[data-avno],[data-rsave],[data-dok],[data-dno],[data-copyinv],[data-delcon]');
   if (!d) return; const ds = d.dataset;
   if (d.closest('#conDetail') && !ds.file) $('conDetail').dataset.id = '';
   if (ds.print) { const [k, cid, m] = ds.print.split('|'); return printDoc(k, cid, m); }
@@ -680,6 +699,9 @@ document.addEventListener('click', async e => {
       : sb.from('remesas').insert({contrato:cid, mes:m + '-01', cobrado:r.cobrado, cargo:r.cargo, monto:r.neto, fecha:dstr(today()), metodo:mt})); }
   if (ds.oadel) { if (!confirm('¿Quitar este pago del dueño?')) return; return run('foot', () => sb.from('pagos_adm').delete().eq('id', ds.oadel)); }
   if (ds.rmdel) { if (!confirm('¿Quitar este envío al dueño?')) return; return run('foot', () => sb.from('remesas').delete().eq('id', ds.rmdel)); }
+  if (ds.prsave) { const id = ds.prsave; d.blur();
+    return run('pm-' + id, () => sb.from('prospectos').update({estado:$('ps-' + id).value, nota:val('pn-' + id)}).eq('id', id), 'Guardado.'); }
+  if (ds.prdel) { if (!confirm('¿Borrar este cliente nuevo?')) return; d.blur(); return run('foot', () => sb.from('prospectos').delete().eq('id', ds.prdel)); }
   if (ds.file) return openFile(ds.file);
   if (ds.sel) { sel = ds.sel; $('tDetail').dataset.id = ''; if (location.hash !== '#clientes') location.hash = 'clientes'; renderAdmin(); $('tDetail').scrollIntoView({block:'start'}); return; }
   if (ds.con) { conSel = ds.con; conNew = false; $('conDetail').dataset.id = ''; if (location.hash !== '#contratos') location.hash = 'contratos'; renderContratos(); $('conDetail').scrollIntoView({block:'start'}); return; }
@@ -748,6 +770,8 @@ document.addEventListener('submit', async e => {
 function resetDueno() { $('fDueno').reset(); $('duId').value = ''; $('duTitle').textContent = 'Nuevo dueño'; $('duBtn').textContent = 'Crear dueño y código'; $('duCancel').hidden = true; duEdit = null; }
 $('duCancel').addEventListener('click', resetDueno);
 $('conNew').addEventListener('click', () => { conNew = true; conSel = null; $('conDetail').dataset.id = ''; renderContratos(); $('conDetail').scrollIntoView({block:'start'}); });
+$('prFilt').addEventListener('change', renderNuevos);
+$('prCopy').addEventListener('click', () => copy(new URL('cita', location.origin + '/').href, 'prMsg'));
 $('conFilt').addEventListener('change', renderContratos);
 $('conSearch').addEventListener('input', renderContratos);
 $('conDetail').addEventListener('click', e => {

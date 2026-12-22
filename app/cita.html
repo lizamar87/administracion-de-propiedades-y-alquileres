@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cuéntanos qué buscas · Lizamar Rivera</title>
+<meta name="description" content="Déjanos tus datos y te llamamos. Lizamar Rivera, Lic. C-18846 · Property Solutions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&family=Playfair+Display:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<style>
+.wrap{max-width:680px}
+.tipo-pick.t2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.chips{border:0;padding:0;margin:0}
+.stack-v>fieldset{margin-top:22px}
+.chips legend{font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.14em;color:var(--mut);margin-bottom:8px;padding:0}
+.chips div{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{position:relative;margin:0;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink);cursor:pointer}
+.chips input{position:absolute;opacity:0;pointer-events:none}
+.chips span{display:flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);background:#fff}
+.chips input:checked+span{background:var(--ink);border-color:var(--ink);color:#fff}
+.chips input:focus-visible+span{outline:2px solid var(--gold);outline-offset:2px}
+.trap{position:absolute;left:-9999px}
+#enviar{width:100%;justify-content:center}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+ <a href="./"><img src="logo.png" alt="Property Solutions" class="logo" width="670" height="300"></a>
+ <p class="sub" style="margin-top:10px">Lizamar Rivera · Lic. C-18846</p>
+</div></header>
+
+<main class="band"><div class="wrap">
+<form class="card stack-v" id="f">
+ <div><h2>Cuéntanos qué buscas</h2>
+ <p style="margin:0">Déjanos tus datos y te contactamos tan pronto estemos disponibles. Toma cerca de un minuto.</p></div>
+ <fieldset class="tipo-pick t2"><legend>¿En qué te podemos ayudar?</legend>
+  <label><input type="radio" name="tipo" value="Alquilar" required><span><b>Quiero alquilar</b></span></label>
+  <label><input type="radio" name="tipo" value="Comprar"><span><b>Quiero comprar</b></span></label>
+  <label><input type="radio" name="tipo" value="Vender"><span><b>Quiero vender</b></span></label>
+  <label><input type="radio" name="tipo" value="Inquilino"><span><b>Ya soy inquilino</b></span></label>
+ </fieldset>
+ <p class="policy" data-for="Inquilino" hidden>Para reparaciones y pagos, entra a <a href="./">tu cuenta en el portal</a>. Si es una emergencia, llama al <a href="tel:+17876717343">787-671-7343</a>; si hay peligro, primero al <b>911</b>.</p>
+ <div class="g2">
+  <div><label for="nombre">Nombre completo</label><input id="nombre" name="nombre" required minlength="2" maxlength="120" autocomplete="name"></div>
+  <div><label for="telefono">Teléfono</label><input id="telefono" name="telefono" type="tel" required autocomplete="tel" placeholder="787-000-0000"></div>
+ </div>
+ <div><label for="email">Correo electrónico (opcional)</label><input id="email" name="email" type="email" maxlength="160" autocomplete="email"></div>
+ <fieldset class="chips"><legend>¿Cómo prefieres que te contactemos?</legend><div>
+  <label><input type="radio" name="contacto" value="Llamada" checked><span>Llamada</span></label>
+  <label><input type="radio" name="contacto" value="Texto"><span>Texto</span></label>
+  <label><input type="radio" name="contacto" value="WhatsApp"><span>WhatsApp</span></label></div></fieldset>
+ <div><label for="propiedad" id="lProp">¿Qué propiedad te interesa?</label><input id="propiedad" name="propiedad" maxlength="200"></div>
+ <div class="g2" data-for="Alquilar Comprar">
+  <div><label for="pueblo">Pueblo o área</label><input id="pueblo" name="pueblo" maxlength="120" placeholder="Ej. Condado, Carolina"></div>
+  <div><label for="presupuesto" id="lPres">Presupuesto</label><input id="presupuesto" name="presupuesto" maxlength="80"></div>
+ </div>
+ <div data-for="Alquilar Comprar Vender"><label for="cuando">¿Para cuándo?</label><select id="cuando" name="cuando"><option value="">Selecciona</option><option>Lo antes posible</option><option>En 1 a 3 meses</option><option>En más de 3 meses</option><option>Solo estoy explorando</option></select></div>
+ <fieldset class="chips" data-for="Alquilar Comprar Vender"><legend id="lDias">¿Qué días puedes?</legend><div>
+  <label><input type="checkbox" name="dias" value="Lun"><span>Lun</span></label><label><input type="checkbox" name="dias" value="Mar"><span>Mar</span></label><label><input type="checkbox" name="dias" value="Mié"><span>Mié</span></label><label><input type="checkbox" name="dias" value="Jue"><span>Jue</span></label><label><input type="checkbox" name="dias" value="Vie"><span>Vie</span></label><label><input type="checkbox" name="dias" value="Sáb"><span>Sáb</span></label><label><input type="checkbox" name="dias" value="Dom"><span>Dom</span></label></div></fieldset>
+ <fieldset class="chips" data-for="Alquilar Comprar Vender"><legend>¿A qué hora te conviene?</legend><div>
+  <label><input type="checkbox" name="horas" value="Mañana"><span>Mañana</span></label><label><input type="checkbox" name="horas" value="Tarde"><span>Tarde</span></label><label><input type="checkbox" name="horas" value="Después de las 5"><span>Después de las 5</span></label></div></fieldset>
+ <div><label for="mensaje">¿Algo más que debamos saber? (opcional)</label><textarea id="mensaje" name="mensaje" maxlength="1500"></textarea></div>
+ <div class="trap" aria-hidden="true"><label for="web">No llenar</label><input id="web" name="web" tabindex="-1" autocomplete="off"></div>
+ <p class="small mut">Usaremos estos datos solo para contactarte sobre tu solicitud. La cita queda confirmada cuando te contactemos.</p>
+ <button class="acc" id="enviar">Enviar</button>
+ <p class="msg" id="msg" role="status"></p>
+</form>
+<section class="card stack-v" id="listo" tabindex="-1" hidden>
+ <h2>¡Recibido, <span id="quien"></span>!</h2>
+ <p>Ya tenemos tus datos. Te contactaremos por <b id="via"></b> tan pronto estemos disponibles.</p>
+ <p>Si necesitas ayuda inmediata, llama a Keila Nieves:</p>
+ <p><a class="btn" href="tel:+17876717343">787-671-7343</a></p>
+</section>
+</div></main>
+
+<script src="config.js"></script>
+<script>
+const $ = id => document.getElementById(id), f = $('f'), C = window.PORTAL_CONFIG;
+const PROP = {
+  Alquilar:['¿Qué propiedad te interesa?', 'Si viste un anuncio, escribe cuál'], Comprar:['¿Qué propiedad te interesa?', 'Si viste un anuncio, escribe cuál'],
+  Vender:['¿Dónde está tu propiedad?', 'Dirección o pueblo'], Inquilino:['¿En qué propiedad vives?', 'Ej. Apto 2B']};
+function sync() {
+  const t = f.elements.tipo.value, [l, p] = PROP[t] || PROP.Alquilar;
+  document.querySelectorAll('[data-for]').forEach(x => x.hidden = t ? !x.dataset.for.split(' ').includes(t) : x.dataset.for === 'Inquilino');
+  $('lProp').textContent = l; $('propiedad').placeholder = p;
+  $('lPres').textContent = t === 'Alquilar' ? 'Presupuesto mensual' : 'Presupuesto';
+  $('lDias').textContent = t === 'Vender' ? '¿Qué días podemos reunirnos?' : '¿Qué días puedes ir a verla?';
+}
+const say = t => { $('msg').textContent = t; $('msg').className = 'msg bad'; };
+f.addEventListener('change', e => { if (e.target.name === 'tipo') sync(); });
+f.addEventListener('input', () => { $('msg').textContent = ''; });
+f.addEventListener('submit', async e => {
+  e.preventDefault(); $('msg').textContent = '';
+  if (!/^1?\d{10}$/.test(f.elements.telefono.value.replace(/\D/g, ''))) { say('Escribe un teléfono de 10 dígitos.'); f.elements.telefono.focus(); return; }
+  const p = {};
+  for (const el of f.elements) {
+    // Los campos escondidos (de otra opción) no se envían.
+    if (!el.name || el.closest('[hidden]') || (/radio|checkbox/.test(el.type) && !el.checked)) continue;
+    p[el.name] = p[el.name] ? p[el.name] + ', ' + el.value : el.value.trim();
+  }
+  const b = $('enviar'); b.disabled = true; b.textContent = 'Enviando…';
+  try {
+    const r = await fetch(C.SUPABASE_URL + '/rest/v1/rpc/enviar_prospecto', {method:'POST',
+      headers:{apikey:C.SUPABASE_ANON_KEY, Authorization:'Bearer ' + C.SUPABASE_ANON_KEY, 'Content-Type':'application/json'}, body:JSON.stringify({p})});
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw j.code === 'P0001' ? j.message : ''; }
+    $('quien').textContent = p.nombre.split(' ')[0]; $('via').textContent = p.contacto === 'WhatsApp' ? 'WhatsApp' : p.contacto.toLowerCase();
+    f.hidden = true; $('listo').hidden = false; $('listo').focus(); scrollTo(0, 0);
+  } catch (err) { say(typeof err === 'string' && err ? err : 'No se pudo enviar. Intenta de nuevo o llama al 787-671-7343.'); }
+  b.disabled = false; b.textContent = 'Enviar';
+});
+sync();
+</script>
+</body>
+</html>

@@ -4,6 +4,7 @@
 //  - factura mensual de administración al dueño (cuando el inquilino le paga al dueño)
 //  - recibo de liquidación al dueño (cuando se marca "enviado") y confirmación de pago del cargo
 //  - un resumen diario a la administración
+// ?prospecto=<id> (lo llama la base de datos) avisa a la administración de un cliente nuevo, al momento.
 // Cada email queda en public.emails_enviados con una clave única, para no repetirlo nunca.
 // Seguridad: solo responde si el encabezado x-cron-token coincide con private.cron.token.
 // ?dry=1 devuelve lo que enviaría sin enviar nada. ?prueba=1 envía un ejemplo de cada email a la administración.
@@ -70,6 +71,30 @@ const box = (html: string, color = "#b8975a") => `<div style="margin:16px 0;padd
 const table = (rows: [string, string][], total?: [string, string]) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:12px 0;border-collapse:collapse;font-size:14px">${rows.map(([a, b]) => `<tr><td style="padding:9px 0;border-bottom:1px solid #e6d8bd">${a}</td><td align="right" style="padding:9px 0;border-bottom:1px solid #e6d8bd;white-space:nowrap">${b}</td></tr>`).join("")}${total ? `<tr><td style="padding:14px 0 0;font-family:Georgia,serif;font-size:18px">${total[0]}</td><td align="right" style="padding:14px 0 0;font-family:Georgia,serif;font-size:18px;white-space:nowrap">${total[1]}</td></tr>` : ""}</table>`;
 const facNum = (c: Row, m: string) => `PS-${m.replace("-", "")}-${String(c.id).replace(/-/g, "").slice(0, 4).toUpperCase()}`;
 
+async function avisarProspecto(id: string, KEY: string | undefined, dry: boolean) {
+  const clave = `prospecto:${id}`;
+  const [p, c, ya] = await Promise.all([
+    sb.from("prospectos").select("*").eq("id", id).maybeSingle(),
+    sb.from("config").select("*").eq("id", 1).maybeSingle(),
+    sb.from("emails_enviados").select("id").eq("clave", clave).maybeSingle()]);
+  if (p.error || !p.data) return new Response("no existe", { status: 404 });
+  if (ya.data) return Response.json({ ok: true, repetido: true });
+  const x = p.data as Row, cfg = (c.data || {}) as Row, to = (cfg.mail || "info@propertysolutionspr.net").toLowerCase();
+  const que = ({ Alquilar: "quiere alquilar", Comprar: "quiere comprar", Vender: "quiere vender", Inquilino: "ya es inquilino" } as Record<string, string>)[x.tipo];
+  const tel = x.telefono.replace(/^(\d{3})(\d{3})(\d{4})$/, "$1-$2-$3");
+  const filas = ([["Teléfono", tel], ["Prefiere", x.contacto], ["Correo", x.email], ["Propiedad", x.propiedad], ["Área", x.pueblo], ["Presupuesto", x.presupuesto], ["Para cuándo", x.cuando], ["Disponible", [x.dias, x.horas].filter(Boolean).join(" · ")]] as [string, string][])
+    .filter((f) => f[1]).map(([a, b]) => `<tr><td style="padding:9px 12px 9px 0;border-bottom:1px solid #e6d8bd;color:#6b6459;white-space:nowrap;vertical-align:top">${a}</td><td style="padding:9px 0;border-bottom:1px solid #e6d8bd">${esc(b)}</td></tr>`).join("");
+  const subject = `Cliente nuevo: ${x.nombre} ${que}`.replace(/\s+/g, " ");
+  const html = layout(cfg, "Cliente nuevo", `<p><b>${esc(x.nombre)}</b> ${que}.</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:12px 0;border-collapse:collapse;font-size:14px">${filas}</table>${x.mensaje ? box(esc(x.mensaje).replace(/\n/g, "<br>")) : ""}<p><a href="tel:+1${x.telefono}">Llamar</a> · <a href="https://wa.me/1${x.telefono}">WhatsApp</a></p>`, { href: PORTAL + "/#nuevos", text: "Ver en el portal" });
+  if (dry) return Response.json({ to, subject, html });
+  const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: FROM, to: [to], reply_to: x.email || to, subject, html }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) return Response.json({ ok: false, error: j.message || r.status }, { status: 502 });
+  await sb.from("emails_enviados").insert({ clave, tipo: "prospecto", contrato: null, destino: to, asunto: subject, resend_id: j.id || null });
+  return Response.json({ ok: true });
+}
+
 Deno.serve(async (req) => {
   const url = new URL(req.url), dry = url.searchParams.get("dry") === "1", prueba = url.searchParams.get("prueba") === "1";
   const tok = req.headers.get("x-cron-token") || "";
@@ -77,6 +102,9 @@ Deno.serve(async (req) => {
   if (ok.error || ok.data !== true) return new Response("no autorizado", { status: 401 });
   const KEY = Deno.env.get("RESEND_API_KEY");
   if (!KEY && !dry) return new Response("Falta el secreto RESEND_API_KEY", { status: 500 });
+
+  const pid = url.searchParams.get("prospecto");
+  if (pid) return await avisarProspecto(pid, KEY, dry);
 
   const q = async (t: string) => { const r = await sb.from(t).select("*"); if (r.error) throw new Error(t + ": " + r.error.message); return r.data as Row[]; };
   const [[cfg], contratos, pagos, exen, duenos, perfiles, cargos, pagosAdm, remesas, log] = await Promise.all(
